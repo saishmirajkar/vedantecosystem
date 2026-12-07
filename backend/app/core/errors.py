@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError as PydanticValidationError
@@ -74,7 +75,7 @@ class RateLimited(AppError):
 
 
 def _body(request: Request, code: str, message: str, details: Any = None) -> dict[str, Any]:
-    return {"error": {"code": code, "message": message, "details": details,
+    return {"error": {"code": code, "message": message, "details": jsonable_encoder(details),
                       "request_id": getattr(request.state, "request_id", None)}}
 
 

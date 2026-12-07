@@ -40,6 +40,19 @@ Living record of progress. Updated at the end of every phase.
 * Schema changes during initial development regenerate the single `0001_initial_schema` migration (nothing is
   deployed yet). After the first deployment every change gets its own migration.
 
+* Billing: only units with an active ownership are billed (unsold inventory is the developer's own account).
+* Billing: online payments may not exceed the outstanding amount (advance payments disabled); offline payments may,
+  and the surplus becomes unallocated credit that is applied automatically to later invoices.
+* Billing: one late fee per overdue cycle invoice (after the grace period), billed as an ad-hoc invoice; late fees
+  carry no tax by default (accountant review).
+* Billing: a "debit adjustment" is executed as an ad-hoc invoice (so it can be paid and allocated); a credit to the
+  account is a waiver against a specific invoice. Negative opening balances are imported as an `opening_credit`
+  payment (no receipt) so the credit is allocated like any payment.
+* Billing: cancelling a charged booking/order reverses the charge (credit entry); if the invoice was already paid,
+  the payment allocation is released and re-applied FIFO to other open invoices.
+* Billing: a gateway success event whose amount differs from the payment is not settled; the payment moves to
+  `review` and billing staff are notified.
+
 ## Completed
 
 * Step 1 — environment inspection.
@@ -52,9 +65,16 @@ Living record of progress. Updated at the end of every phase.
   generic approval engine, attachments, notifications, privacy requests/export/consents. All models for every pillar
   and the AI layer are defined; Alembic migrations `0001` (104 tables) and `0002` (append-only triggers, checks).
 
+* Step 4 — resident billing: charge types/rules (overlap protection), billing cycles with idempotent generation
+  (unique unit+cycle, re-run fills gaps), append-only ledger with locked running balances, ad-hoc pillar charges
+  (`post_charge` per_order/consolidated, idempotent per source) and reversals, mock gateway (HMAC-signed webhooks,
+  event de-duplication, amount checks, sandbox checkout), offline payments (duplicate reference guard, reversal for
+  bounced cheques), FIFO allocation with automatic credit application, receipts, waivers/debit adjustments via the
+  approval engine (no self-approval), late fees, opening-balance import with dry run, dues and collections summary.
+
 ## Pending
 
-Steps 4–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
+Steps 5–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
 
 ## Known bugs
 
@@ -70,11 +90,13 @@ Fixed during Step 3 testing:
 
 ## Test results
 
+Step 4 (2026-12-07): `cd backend && pytest` → **58 passed** (billing 20 added). `ruff check` clean.
+
 Step 3 (2026-12-07): `cd backend && pytest` → **38 passed** (auth 9, scope isolation 10, roles/occupancy 10,
 attachments/notifications/privacy 9). `ruff check app tests` clean.
 
 ## Next steps
 
-Step 4: billing services, router and tests (charge rules, cycles, idempotent invoice generation, ledger posting with
-locked unit accounts, mock gateway with HMAC webhooks, offline payments, FIFO allocation, receipts, waivers via the
-approval engine, late fees, opening balances, ad-hoc charges per_order/consolidated).
+Step 5: Property management services/router/tests (tickets with SLA clocks and escalation, assignment, technician
+workflow with visit OTP/photos, work orders with threshold approvals, assets/AMC/downtime, PM schedules generating
+work orders, inspections, meter readings with anomaly flags, defects/DLP).

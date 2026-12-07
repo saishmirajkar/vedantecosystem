@@ -44,4 +44,16 @@ def users_with_permission(db: Session, perm: str, *, project_id: uuid.UUID | Non
 
 
 def unit_residents(db: Session, unit_id: uuid.UUID, perm: str = "view_household") -> list[uuid.UUID]:
-    return users_with_permission(db, perm, project_id=None, unit_id=unit_id, exclude_company=True)
+    """Residents of a unit (unit-scoped grants only: owners, tenants, household members) holding `perm`."""
+    stmt = (
+        select(UserRoleAssignment.user_id, UserRoleAssignment.permission_limit)
+        .join(Role, Role.id == UserRoleAssignment.role_id)
+        .join(RolePermission, RolePermission.role_id == Role.id)
+        .where(UserRoleAssignment.is_active.is_(True), UserRoleAssignment.scope_type == "unit",
+               UserRoleAssignment.scope_id == unit_id, RolePermission.permission_key == perm)
+    )
+    out: list[uuid.UUID] = []
+    for uid, limit in db.execute(stmt):
+        if (limit is None or perm in limit) and uid not in out:
+            out.append(uid)
+    return out
