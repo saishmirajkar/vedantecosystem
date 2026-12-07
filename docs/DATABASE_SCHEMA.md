@@ -79,13 +79,17 @@ History is preserved: moving out sets `to_date`/`active_to` and deactivates role
 | Table | Notes |
 |---|---|
 | `domestic_staff` | project_id, full_name, staff_role, phone, photo_attachment_id, verification_status (not_verified/verified_by_management/police_verification_submitted), id_document_attachment_id (restricted; disabled by policy by default). **No government ID numbers.** |
-| `domestic_staff_unit_links` | staff_id, unit_id, project_id, working_days (int[]), start_time, end_time, status (active/suspended/revoked), visitor_pass_id (recurring staff pass) |
+| `domestic_staff_unit_links` | staff_id, unit_id, household_id, project_id, unique (staff_id, household_id), working_days (int[]), start_time, end_time, status (active/suspended/revoked), visitor_pass_id (recurring staff pass) |
 | staff attendance | **derived** from `gate_entries` where `domestic_staff_id` is set (no separate `staff_attendance_logs` table — avoids double bookkeeping) |
-| `vehicles` | project_id, unit_id, vehicle_type, registration_number, make_model, color, tag_id, parking_slot_id |
-| `pets` | project_id, unit_id, pet_type, name, breed, vaccination_due_date |
-| `home_appliances` | project_id, unit_id, appliance_type, brand, model, purchase_date, warranty_end, service_interval_days, last_service_date, next_service_date |
-| `household_reminders` | project_id, unit_id, title, reminder_type, due_date, recurrence, interval_days, appliance_id, status, last_notified_on |
-| `household_documents` | project_id, unit_id, title, doc_type, attachment_id, expires_on, uploaded_by |
+| `vehicles` | project_id, unit_id, household_id, vehicle_type, registration_number, make_model, color, tag_id, parking_slot_id |
+| `pets` | project_id, unit_id, household_id, pet_type, name, breed, vaccination_due_date |
+| `home_appliances` | project_id, unit_id, household_id, appliance_type, brand, model, purchase_date, warranty_end, service_interval_days, last_service_date, next_service_date |
+| `household_reminders` | project_id, unit_id, household_id, title, reminder_type, due_date, recurrence, interval_days, appliance_id, status, last_notified_on |
+| `household_documents` | project_id, unit_id, household_id, title, doc_type, attachment_id, expires_on, uploaded_by |
+
+Household-owned rows carry `household_id`: when a unit's occupancy changes (e.g. a tenant moves in), the new
+household starts with an empty vault, staff list and vehicle list, and the previous household's private rows stay
+attached to the ended household (retained per policy, not visible to the new occupants).
 
 ### 2.5 Concierge
 

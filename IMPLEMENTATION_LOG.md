@@ -35,23 +35,46 @@ Living record of progress. Updated at the end of every phase.
 * Tax: GST modelled as a single configurable rate per charge type; no CGST/SGST split on documents yet
   (flagged for accountant review).
 
+* Test and demo e-mail addresses use `example.com` (reserved domains such as `.local` are rejected by the e-mail
+  validator).
+* Schema changes during initial development regenerate the single `0001_initial_schema` migration (nothing is
+  deployed yet). After the first deployment every change gets its own migration.
+
 ## Completed
 
 * Step 1 — environment inspection.
 * Step 2 — architecture documents in `docs/`.
+* Step 3 — platform foundation (`backend/`): config, DB base/mixins, error format, security helpers, scope resolver
+  (`AccessContext`), audit, idempotency, rate limiting, storage (local signed URLs / S3), notification channels,
+  RBAC catalogue + default roles, typed project settings, auth (password/OTP/invite/reset, rotating refresh tokens
+  with reuse detection), company/projects/towers/units/common areas/parking, users & scoped role assignments with
+  anti-escalation, ownerships/tenancies (owner approval)/households/members with delegated permissions, move events,
+  generic approval engine, attachments, notifications, privacy requests/export/consents. All models for every pillar
+  and the AI layer are defined; Alembic migrations `0001` (104 tables) and `0002` (append-only triggers, checks).
 
 ## Pending
 
-Steps 3–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
+Steps 4–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
 
 ## Known bugs
 
-None recorded yet.
+None open.
+
+Fixed during Step 3 testing:
+* Residents without `view_units` could open but not list their own unit — listing now ORs in own units.
+* Scope clause ignored tower grants on tables without `tower_id` and unit grants on the `units` table itself.
+* Project settings accepted negative/invalid values — now constrained (ranges, HH:MM, weekdays, timezone,
+  tenant permission ceiling ⊆ delegable permissions); model validation errors return 422.
+* Unit-attached files fell back to project-level visibility for content permissions (neighbour leak) — fixed.
+* Marking another user's notification read returned 204 — now 404.
 
 ## Test results
 
-None run yet.
+Step 3 (2026-12-07): `cd backend && pytest` → **38 passed** (auth 9, scope isolation 10, roles/occupancy 10,
+attachments/notifications/privacy 9). `ruff check app tests` clean.
 
 ## Next steps
 
-Step 3: backend skeleton and platform foundation.
+Step 4: billing services, router and tests (charge rules, cycles, idempotent invoice generation, ledger posting with
+locked unit accounts, mock gateway with HMAC webhooks, offline payments, FIFO allocation, receipts, waivers via the
+approval engine, late fees, opening balances, ad-hoc charges per_order/consolidated).

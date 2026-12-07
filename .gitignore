@@ -11,3 +11,6 @@ coverage/
 backend/var/
 *.log
 .DS_Store
+*.egg-info/
+.pytest_cache/
+.ruff_cache/

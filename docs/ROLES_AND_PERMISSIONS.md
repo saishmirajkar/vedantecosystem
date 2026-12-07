@@ -130,9 +130,9 @@ Legend: ● granted by default.
 | manage_inspections | ● | | | ● | ● | ● | | | | | | | | |
 | record_meter_readings | ● | | | ● | ● | ● | | | | | | | | |
 | view_defects / manage_defects | ●/● | ●/● | ●/ | ●/● | | | | | | | | | | ●/ |
-| view_household | ● | | | | | | | | | ● | ● | ● | ● | |
+| view_household | ● | | | | | | | | | ● | | ● | ● | |
 | manage_household | ● | | | | | | | | | ● | | ● | | |
-| view_household_private | | | | | | | | | | ● | ● | ● | ● | |
+| view_household_private | | | | | | | | | | ● | | ● | ● | |
 | manage_domestic_staff | | | | | | | | | | ● | | ● | | |
 | manage_documents | | | | | | | | | | ● | ● | ● | | |
 | create_concierge_request | | | | | | | | | | ● | ● | ● | ● | |
@@ -178,7 +178,9 @@ Notes:
   by default; Owner dashboards use aggregate queries only.
 * **Approval of high-value work orders** above the Owner threshold needs `approve_high_value_work`; between the
   manager and owner threshold needs `approve_work_order`.
-* Non-resident owner: billing, documents and tenant approval; no gate/household operations unless granted.
+* Non-resident owner: billing, documents and tenant approval; no gate/household operations and **no access to the
+  current (tenant) household's private data**. When a tenancy activates, the owners' `resident_owner` grants are
+  switched to `non_resident_owner` automatically.
 
 ## 4. Masking rules
 
