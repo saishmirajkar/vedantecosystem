@@ -209,7 +209,7 @@ class UserRoleAssignment(IdMixin, TimestampMixin, AuthorMixin, Base):
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    role: Mapped[Role] = relationship(lazy="joined")
+    role: Mapped[Role] = relationship(lazy="joined", innerjoin=True)
 
 
 class RefreshToken(IdMixin, TimestampMixin, Base):

@@ -46,7 +46,7 @@ class DomesticStaffUnitLink(IdMixin, TimestampMixin, AuthorMixin, Base):
     status: Mapped[str] = mapped_column(String(16), default="active")  # active | suspended | revoked
     visitor_pass_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("visitor_passes.id"))
 
-    staff: Mapped[DomesticStaff] = relationship(lazy="joined")
+    staff: Mapped[DomesticStaff] = relationship(lazy="joined", innerjoin=True)
 
 
 class Vehicle(IdMixin, TimestampMixin, AuthorMixin, Base):

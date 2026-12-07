@@ -12,7 +12,15 @@ from app.core.scope import build_access_context
 from app.core.security import create_access_token, hash_password
 from app.modules.platform_core import occupancy_service as occ
 from app.modules.platform_core import service
-from app.modules.platform_core.models import Company, Project, Tower, Unit, User, UserRoleAssignment
+from app.modules.platform_core.models import (
+    Company,
+    Project,
+    StaffProfile,
+    Tower,
+    Unit,
+    User,
+    UserRoleAssignment,
+)
 from app.modules.platform_core.project_settings import ProjectSettings
 from app.modules.platform_core.schemas import OwnershipIn, RoleAssignmentIn
 
@@ -93,6 +101,10 @@ def build_world(db: Session) -> SimpleNamespace:
     grant(db, w.helpdesk_tb, "helpdesk", "tower", w.tb.id)
     w.tech = make_user(db, "Tara Tech", "tech@example.com", "+919000000003")
     grant(db, w.tech, "technician", "project", w.pa.id)
+    db.add(StaffProfile(user_id=w.tech.id, project_id=w.pa.id, staff_type="technician", skills=["plumbing"]))
+    w.tech2 = make_user(db, "Tom Tech", "tech2@example.com")
+    grant(db, w.tech2, "technician", "project", w.pa.id)
+    db.add(StaffProfile(user_id=w.tech2.id, project_id=w.pa.id, staff_type="technician", skills=["electrical"]))
     w.guard = make_user(db, "Gary Guard", "guard@example.com")
     grant(db, w.guard, "security", "project", w.pa.id)
     w.desk = make_user(db, "Cody Concierge", "desk@example.com")

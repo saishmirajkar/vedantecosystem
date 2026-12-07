@@ -52,7 +52,7 @@ class ChargeRule(IdMixin, TimestampMixin, AuthorMixin, Base):
     effective_to: Mapped[date | None] = mapped_column(Date)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
-    charge_type: Mapped[ChargeType] = relationship(lazy="joined")
+    charge_type: Mapped[ChargeType] = relationship(lazy="joined", innerjoin=True)
 
 
 class BillingCycle(IdMixin, TimestampMixin, AuthorMixin, Base):
@@ -123,7 +123,7 @@ class InvoiceLine(IdMixin, TimestampMixin, Base):
     source_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
 
     invoice: Mapped[Invoice] = relationship(back_populates="lines")
-    charge_type: Mapped[ChargeType] = relationship(lazy="joined")
+    charge_type: Mapped[ChargeType] = relationship(lazy="joined", innerjoin=True)
 
 
 class PendingCharge(IdMixin, TimestampMixin, Base):

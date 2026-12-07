@@ -55,7 +55,7 @@ def get_engine():
     if _engine is None:
         settings = get_settings()
         _engine = create_engine(settings.database_url, pool_pre_ping=True, pool_size=10, max_overflow=20)
-        _SessionLocal = sessionmaker(bind=_engine, autoflush=False, expire_on_commit=False)
+        _SessionLocal = sessionmaker(bind=_engine, autoflush=True, expire_on_commit=False)
     return _engine
 
 

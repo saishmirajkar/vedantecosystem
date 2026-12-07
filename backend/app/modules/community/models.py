@@ -89,7 +89,7 @@ class AmenityBooking(IdMixin, TimestampMixin, AuthorMixin, Base):
     checked_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     charged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    amenity: Mapped[Amenity] = relationship(lazy="joined")
+    amenity: Mapped[Amenity] = relationship(lazy="joined", innerjoin=True)
 
 
 class VisitorPass(IdMixin, TimestampMixin, Base):

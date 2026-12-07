@@ -76,8 +76,8 @@ class ServiceCatalogItem(IdMixin, TimestampMixin, AuthorMixin, Base):
     subscribable: Mapped[bool] = mapped_column(Boolean, default=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
-    category: Mapped[ServiceCategory] = relationship(lazy="joined")
-    provider: Mapped[ServiceProvider] = relationship(lazy="joined")
+    category: Mapped[ServiceCategory] = relationship(lazy="joined", innerjoin=True)
+    provider: Mapped[ServiceProvider] = relationship(lazy="joined", innerjoin=True)
 
 
 class ServiceSlot(IdMixin, TimestampMixin, Base):
@@ -116,7 +116,7 @@ class ServiceSubscription(IdMixin, TimestampMixin, AuthorMixin, Base):
     status: Mapped[str] = mapped_column(String(16), default="active")  # active | paused | cancelled | ended
     generated_through: Mapped[date | None] = mapped_column(Date)
 
-    catalog_item: Mapped[ServiceCatalogItem] = relationship(lazy="joined")
+    catalog_item: Mapped[ServiceCatalogItem] = relationship(lazy="joined", innerjoin=True)
 
 
 class SubscriptionPause(IdMixin, TimestampMixin, AuthorMixin, Base):

@@ -53,6 +53,17 @@ Living record of progress. Updated at the end of every phase.
 * Billing: a gateway success event whose amount differs from the payment is not settled; the payment moves to
   `review` and billing staff are notified.
 
+* Property: SLA clocks run from ticket creation and do not pause while a ticket is on hold (the hold reason is
+  visible to managers and in reports). Priority changes recompute the due times from the original creation time.
+* Property: a work order between the manager and owner thresholds created by someone holding `approve_work_order`
+  (a facility manager) counts as manager-approved; created by helpdesk it goes to the approval engine. Above the
+  owner threshold, approval by `approve_high_value_work` (developer owner) is always required.
+* Property: in-unit repair work orders raised from a resident request need the resident's one-time visit code to
+  start and an after photo to complete. PM / common-area work needs neither.
+* Property: technicians and vendors see only work orders assigned to them (or their vendor) and the linked
+  requests; they can view ticket photos in their project (staff), but not residents' private data.
+* SQLAlchemy sessions use autoflush (read-after-write consistency inside services).
+
 ## Completed
 
 * Step 1 — environment inspection.
@@ -72,9 +83,18 @@ Living record of progress. Updated at the end of every phase.
   bounced cheques), FIFO allocation with automatic credit application, receipts, waivers/debit adjustments via the
   approval engine (no self-approval), late fees, opening-balance import with dry run, dues and collections summary.
 
+* Step 5 — property management: ticket categories with keyword suggestion, deterministic priority rules (safety
+  keywords -> urgent), SLA policies (project/category/priority fallback, business hours, holidays), ticket state
+  machine (acknowledge/schedule/hold/resume/resolve/cancel/reopen/confirm with rating), internal vs public comments,
+  SLA breach detection with three-level escalation, auto-close, DLP defect records with repeat detection, work
+  orders with threshold approvals, assignment (skill/workload suggestions), visit OTP, start/pause/complete with
+  evidence, close/cancel, technician job list, assets + downtime + uptime, PM schedules generating work orders
+  idempotently (with catch-up), AMC contracts with renewal reminders, inspections raising work orders, meter readings
+  with anomaly detection.
+
 ## Pending
 
-Steps 5–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
+Steps 6–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
 
 ## Known bugs
 
@@ -90,6 +110,8 @@ Fixed during Step 3 testing:
 
 ## Test results
 
+Step 5 (2026-12-07): `cd backend && pytest` → **71 passed** (property 13 added). `ruff check` clean.
+
 Step 4 (2026-12-07): `cd backend && pytest` → **58 passed** (billing 20 added). `ruff check` clean.
 
 Step 3 (2026-12-07): `cd backend && pytest` → **38 passed** (auth 9, scope isolation 10, roles/occupancy 10,
@@ -97,6 +119,7 @@ attachments/notifications/privacy 9). `ruff check app tests` clean.
 
 ## Next steps
 
-Step 5: Property management services/router/tests (tickets with SLA clocks and escalation, assignment, technician
-workflow with visit OTP/photos, work orders with threshold approvals, assets/AMC/downtime, PM schedules generating
-work orders, inspections, meter readings with anomaly flags, defects/DLP).
+Step 6: Community management services/router/tests (amenities and bookings with the exclusion constraint, fees via
+`billing.post_charge`, approvals, overdue restriction flag; visitor passes with codes/QR tokens, walk-in approvals,
+gate entries/exits, staff attendance; notices with reads; polls with one ballot per unit; events with RSVP;
+incidents; emergency contacts; directory with opt-in).

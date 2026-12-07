@@ -84,7 +84,7 @@ class ServiceRequest(IdMixin, TimestampMixin, AuthorMixin, Base):
     cancel_reason: Mapped[str | None] = mapped_column(String(255))
     photo_attachment_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)), default=list)
 
-    category: Mapped[TicketCategory] = relationship(lazy="joined")
+    category: Mapped[TicketCategory] = relationship(lazy="joined", innerjoin=True)
 
 
 class ServiceRequestEvent(IdMixin, Base):
@@ -152,7 +152,7 @@ class Asset(IdMixin, TimestampMixin, AuthorMixin, Base):
     criticality: Mapped[str] = mapped_column(String(16), default="medium")  # low | medium | high | critical
     status: Mapped[str] = mapped_column(String(24), default="operational")  # operational | under_maintenance | down
 
-    category: Mapped[AssetCategory] = relationship(lazy="joined")
+    category: Mapped[AssetCategory] = relationship(lazy="joined", innerjoin=True)
 
 
 class AssetDowntimeLog(IdMixin, TimestampMixin, Base):

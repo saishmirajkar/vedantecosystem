@@ -43,7 +43,7 @@ def engine():
     get_settings().database_url = TEST_URL
     eng = create_engine(TEST_URL)
     db_module._engine = eng
-    db_module._SessionLocal = sessionmaker(bind=eng, autoflush=False, expire_on_commit=False)
+    db_module._SessionLocal = sessionmaker(bind=eng, autoflush=True, expire_on_commit=False)
     yield eng
     eng.dispose()
 
@@ -53,7 +53,7 @@ def db(engine):
     """Session inside an outer transaction; service commits become savepoint releases; rolled back after the test."""
     conn = engine.connect()
     trans = conn.begin()
-    session = Session(bind=conn, join_transaction_mode="create_savepoint", autoflush=False, expire_on_commit=False)
+    session = Session(bind=conn, join_transaction_mode="create_savepoint", autoflush=True, expire_on_commit=False)
     reset_memory()
     yield session
     session.close()

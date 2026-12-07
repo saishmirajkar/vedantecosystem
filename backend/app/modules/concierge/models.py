@@ -72,7 +72,7 @@ class ConciergeRequest(IdMixin, TimestampMixin, AuthorMixin, Base):
     decline_reason: Mapped[str | None] = mapped_column(String(255))
     rating: Mapped[int | None] = mapped_column(Integer)
 
-    request_type: Mapped[ConciergeRequestType] = relationship(lazy="joined")
+    request_type: Mapped[ConciergeRequestType] = relationship(lazy="joined", innerjoin=True)
 
 
 class ConciergeRequestEvent(IdMixin, Base):

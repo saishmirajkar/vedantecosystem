@@ -196,8 +196,10 @@ def store_attachment(db: Session, ctx: AccessContext, *, data: bytes, filename: 
         raise ValidationFailed("Unknown attachment purpose")
     if unit_id:
         unit = db.get(Unit, unit_id)
-        if unit is None or not (unit.id in ctx.unit_ids or ctx.can("view_units", project_id=unit.project_id,
-                                                                     tower_id=unit.tower_id, unit_id=unit.id)):
+        probe = {"project_id": unit.project_id, "tower_id": unit.tower_id, "unit_id": unit.id} if unit else {}
+        purpose_perm = PURPOSE_PERMISSION.get(purpose)
+        if unit is None or not (unit.id in ctx.unit_ids or ctx.can("view_units", **probe)
+                                or (purpose_perm is not None and ctx.can(purpose_perm, **probe))):
             raise NotFound()
         project_id = unit.project_id
     elif project_id and project_id not in ctx.member_project_ids and not ctx.is_company_wide:
