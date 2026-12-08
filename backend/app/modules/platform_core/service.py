@@ -102,6 +102,9 @@ def setup_initialize(db: Session, data: SetupIn) -> tuple[Company, User]:
     if get_company(db) is not None:
         raise Conflict("Setup has already been completed", code="already_initialized")
     sync_rbac(db)
+    from app.orchestrator.agent_registry import sync_registry  # lazy: the AI layer depends on core, not vice versa
+
+    sync_registry(db)
     company = Company(**{k: v for k, v in data.company.model_dump(exclude_none=True).items()})
     if not company.name:
         raise ValidationFailed("Company name is required")

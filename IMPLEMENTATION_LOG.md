@@ -125,6 +125,28 @@ Living record of progress. Updated at the end of every phase.
   state are staff-only fields. SLA breaches are escalated once (recorded as a request event).
 * Essential services: vendor/provider staff (StaffProfile with `vendor_id` or `service_provider_id`) fulfil only their
   own provider's orders; in-house desk staff fulfil all orders in their project.
+* AI: tools take no unit or project argument. The active unit/project comes from the chat request (UI selector),
+  validated by the context manager against the user's grants; a user with a single unit gets it automatically.
+  Record references the model passes (request/order numbers, ids) are resolved and then loaded through the domain
+  service, which applies scope (out of scope = "not found or not accessible").
+* AI: DRAFT tools run the action's `prepare` step (domain schema validation, scope check, fee/total preview) and
+  store an `action_drafts` row bound to the SHA-256 of the canonical parameters. Fees and totals shown on the draft
+  are written into the parameters (`expected_fee` / `expected_total` / quote `params_hash`), so a price change
+  between draft and confirmation fails the draft with `fee_mismatch` instead of charging a different amount.
+  Edited parameters on confirm always create a new draft. Failed/expired outcomes are returned (not raised) so the
+  draft's state is committed.
+* AI: secrets never reach the model or the stored conversation: visitor pass codes/tokens, staff gate codes,
+  checkout URLs and quote hashes are returned only in the confirm response to the user's client. Phone numbers and
+  emails are masked in all tool output; lists sent to the model are capped at 25 rows.
+* AI: the offline provider answers with READ tools chosen by keywords (or each agent's defaults) and never prepares
+  drafts from free text; it says so and points to the in-app form.
+* AI: the router uses a low-effort structured-output call when a model is configured and falls back to keyword rules
+  (including "briefing" → all available agents, and follow-ups → the previous turn's agents) on any error.
+* AI: agents run sequentially, each in its own savepoint; a failing agent yields a "department unavailable" section
+  and an overall `partial` status. The per-agent timeout is enforced through the API client timeout plus a deadline
+  check between loop iterations.
+* AI: technicians, security and desk roles do not hold `access_ai_command_center` by default (role catalogue), so
+  the Command Center is for owners, managers, helpdesk and residents unless a role is edited.
 
 ## Completed
 
@@ -184,9 +206,25 @@ Living record of progress. Updated at the end of every phase.
   quotes bound to a params hash, billing on fulfilment, partner rating, low-rating alerts, SLA escalation and quote
   expiry jobs.
 
+* Step 10 — AI tool framework (`backend/app/ai_tools/`): `AITool` (READ/DRAFT, permission, Pydantic input model,
+  handler), `ToolContext` with trusted unit/project selection, `ToolResult` with labels and typed cards
+  (table/record/metric/draft), `run_tool` (validate → permission → handler in a savepoint → redact → execution log),
+  strict JSON schemas (closed objects, unsupported constraints stripped and enforced by Pydantic), action registry
+  (`prepare` + `execute` per action type). Toolsets: property (14 tools), community (16), essential services (11),
+  household (10), concierge (7), billing (5) — 63 tools, 20 draft action types, all wrapping the Step 4–9 services.
+
+* Step 11 — agents and orchestrator: `BaseAgent` (shared rules prompt, manual tool loop with iteration/tool-call/
+  timeout limits, refusal and max-token handling, offline planner) and six department agents (billing as a core
+  toolset); `orchestrator/`: providers (`AnthropicProvider` with adaptive thinking, effort, strict tools, server-side
+  refusal fallbacks; `OfflineProvider`; `ScriptedProvider`), agent registry with DB sync, intent router
+  (structured output + keyword fallback), context manager (ownership, unit/project validation, plain-text history),
+  dispatcher (isolated failures, run logs), response builder, approval manager (confirm/edit/cancel/expire,
+  idempotent replay, permission re-check, completion message in the conversation), main pipeline and `/ai` routes
+  (chat, conversations, agents, drafts, suggestions). The agent registry is synced at first-run setup.
+
 ## Pending
 
-Steps 10–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
+Steps 12–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
 
 ## Known bugs
 
@@ -201,6 +239,13 @@ Fixed during Step 3 testing:
 * Marking another user's notification read returned 204 — now 404.
 
 ## Test results
+
+Steps 10–11 (2026-12-08): `cd backend && pytest` → **153 passed, 0 skipped** (AI 34 added: tool contract, routing
+per pillar, briefing, permission/visibility, scripted draft → confirm → execute, idempotency, edited params, expiry,
+owner-only, invalid input, unavailable tools, out-of-scope leakage, refusal, conversation isolation, prompt
+injection, fee change, secret handling, registry sync, every READ tool for 8 roles, every draft action type).
+`ruff` clean. The live Anthropic tests (`pytest -m live_llm`) were not run: no API key in this environment, so the
+real API code path is exercised only through the scripted provider.
 
 Step 9 (2026-12-08): `cd backend && pytest` → **119 passed, 0 skipped** (concierge 6 added). `ruff` clean.
 
@@ -219,10 +264,9 @@ attachments/notifications/privacy 9). `ruff check app tests` clean.
 
 ## Next steps
 
-Step 10: AI tool framework (`app/ai_tools/`): typed tool registry (name, department, input/output Pydantic models,
-required permission, read vs draft), scope enforcement through `AccessContext`, drafts for every write (no direct
-writes; confirmation executes the same service function with the user's own context), per-department toolsets
-(property, community, essential_services, household, concierge, billing) wrapping the services built in Steps 4–9.
-Step 11: orchestrator (`app/orchestrator/`): agent registry, intent router, dispatcher, conversation context,
-response builder, approval/draft manager; providers `anthropic` (behind the provider interface), `offline`
-(deterministic rules) and `scripted` (tests); `/ai` routes; tests for scoping, draft confirmation and refusal paths.
+Step 12: frontend (`frontend/`, React + TypeScript strict + Vite + Tailwind + shadcn-style components, React Router,
+TanStack Query, Recharts, QR): login/OTP, role shells (Owner, Manager, Resident, Technician, Gate/Desk) chosen from
+`/auth/me` shells, dashboards per role, pillar pages backed by the APIs built in Steps 4–9, and the AI Command Center
+(chat, cards by label, draft Confirm/Edit/Cancel against `/ai/drafts/{id}/confirm|cancel`, unit selector,
+conversation list, suggestions). Then Step 13: Celery tasks wiring all jobs (including `expire_drafts`), demo seed
+("Demo Residency"), Docker Compose, README, `.env.example`, reports module, final validation.
