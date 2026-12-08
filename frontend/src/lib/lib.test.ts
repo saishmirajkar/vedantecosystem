@@ -26,3 +26,22 @@ describe("rowsOf", () => {
     expect(rowsOf(undefined)).toBeUndefined();
   });
 });
+
+describe("RichText inline split", () => {
+  it("keeps raw markup out of the output", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { createElement } = await import("react");
+    const { RichText } = await import("../components/RichText");
+    const html = renderToStaticMarkup(createElement(RichText, { text: "**Dues**\n- one _two_\n- <b>three</b>" }));
+    expect(html).toContain("<strong>Dues</strong>");
+    expect(html).toContain("<em>two</em>");
+    expect(html).toContain("&lt;b&gt;three&lt;/b&gt;");
+  });
+});
+
+describe("dateTime", () => {
+  it("shows the year for other years", async () => {
+    const { dateTime } = await import("./format");
+    expect(dateTime("2036-12-08T13:49:00Z")).toContain("2036");
+  });
+});

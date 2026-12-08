@@ -38,7 +38,10 @@ class MockChannel:
         self.name = name
 
     def send(self, to: str, subject: str, body: str) -> bool:
-        log.info("[%s:mock] to=%s %s", self.name, to, subject)
+        if get_settings().is_production:
+            log.info("[%s:mock] to=%s %s", self.name, to, subject)
+        else:  # dev/demo only: show the body so one-time codes can be used without a real SMS gateway
+            log.warning("[%s:mock] to=%s %s: %s", self.name, to, subject, body)
         MOCK_OUTBOX.append({"channel": self.name, "to": to, "subject": subject, "body": body})
         return True
 

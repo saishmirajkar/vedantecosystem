@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { Badge, Button, ErrorNote, Spinner } from "@/components/ui";
 import { humanize } from "@/lib/format";
 import { AiCard } from "./AiCards";
+import { RichText } from "@/components/RichText";
 import type { ChatOut, Conversation, Message } from "./types";
 
 export function useSuggestions() {
@@ -20,8 +21,8 @@ function Bubble({ m }: { m: Message }) {
       {!mine && <Bot className="mt-1 h-5 w-5 shrink-0 text-brand" aria-hidden />}
       <div className={mine ? "max-w-[85%]" : "w-full max-w-[95%] space-y-2"}>
         <div className={mine ? "rounded-2xl rounded-tr-sm bg-brand px-3 py-2 text-sm text-white" :
-          "whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-slate-100 px-3 py-2 text-sm text-slate-900"}>
-          {m.content}
+          "rounded-2xl rounded-tl-sm bg-slate-100 px-3 py-2 text-sm text-slate-900"}>
+          {mine ? m.content : <RichText text={m.content} />}
         </div>
         {!mine && m.agents.length > 0 && (
           <div className="flex flex-wrap gap-1">{m.agents.map((a) => <Badge key={a}>{humanize(a)}</Badge>)}

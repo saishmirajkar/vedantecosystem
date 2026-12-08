@@ -1,0 +1,103 @@
+# Local full stack: Postgres, Redis, MinIO, API, Celery worker + beat, and the web app behind nginx.
+#   cp .env.example .env                              # then edit the values
+#   docker compose up -d --build
+#   docker compose --profile seed run --rm seed       # optional Demo Residency data (needs DEMO_MODE=true)
+# Web: http://localhost:8080   API docs: http://localhost:8080/api/docs   MinIO console: http://localhost:9001
+
+x-backend: &backend
+  build: ./backend
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-above}:${POSTGRES_PASSWORD:-above}@postgres:5432/${POSTGRES_DB:-above}
+    REDIS_URL: redis://redis:6379/0
+    STORAGE_BACKEND: s3
+    S3_ENDPOINT_URL: http://minio:9000
+    S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_ENDPOINT_URL:-http://localhost:9000}
+    S3_BUCKET: ${S3_BUCKET:-above-private}
+    S3_ACCESS_KEY: ${MINIO_ROOT_USER:-above-minio}
+    S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-change-me-minio-secret}
+    # MinIO without a KMS rejects SSE-S3 headers; encrypt the minio volume at the host level instead.
+    S3_SERVER_SIDE_ENCRYPTION: ""
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    minio: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-above}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-above}
+      POSTGRES_DB: ${POSTGRES_DB:-above}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Community build of MinIO (the upstream minio/minio images are no longer published on Docker Hub).
+  # The API creates its private bucket on start; files are only served through short-lived signed URLs.
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-above-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change-me-minio-secret}
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 10s
+      retries: 30
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
+    depends_on:
+      api: { condition: service_healthy }
+
+  beat:
+    <<: *backend
+    # Beat keeps its schedule state in /tmp; the app directory stays owned by root.
+    command: ["celery", "-A", "app.workers.celery_app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+    depends_on:
+      api: { condition: service_healthy }
+
+  web:
+    build: ./frontend
+    ports: ["${WEB_PORT:-8080}:80"]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+  # One-shot Demo Residency seed: docker compose --profile seed run --rm seed
+  seed:
+    <<: *backend
+    profiles: [seed]
+    restart: "no"
+    command: ["python", "-m", "app.seed.demo"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  miniodata:

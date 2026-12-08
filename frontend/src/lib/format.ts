@@ -30,8 +30,11 @@ export function dateTime(v: string | null | undefined): string {
   if (!v) return "—";
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return v;
+  const year = (x: Date) => new Intl.DateTimeFormat("en", { year: "numeric", timeZone: current.timezone }).format(x);
   return new Intl.DateTimeFormat(current.locale, {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: current.timezone,
+    // the year is shown whenever it is not the current one, so far-off dates are never mistaken for this year's
+    ...(year(d) !== year(new Date()) ? { year: "numeric" } : {}),
   }).format(d);
 }
 
@@ -68,4 +71,10 @@ export function cell(key: string, v: unknown): string {
   if (/^\d{4}-\d{2}-\d{2}T/.test(s)) return dateTime(s);
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return date(s);
   return humanize(s);
+}
+
+/** "Due 18 Dec" for a future date, "Overdue since 11 Nov" for a past one. */
+export function dueLabel(day: string | null | undefined): string | undefined {
+  if (!day) return undefined;
+  return day < todayISO() ? `Overdue since ${date(day)}` : `Next due ${date(day)}`;
 }

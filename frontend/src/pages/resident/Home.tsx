@@ -4,7 +4,7 @@ import { useAct } from "@/lib/mutate";
 import { Feedback } from "@/components/Feedback";
 import { useAuth } from "@/lib/auth";
 import { useGet, useList, type Row } from "@/lib/data";
-import { date, money } from "@/lib/format";
+import { dueLabel, money } from "@/lib/format";
 import { Button, Card, PageHeader, Stat, StatusBadge, Empty } from "@/components/ui";
 
 interface Dues { outstanding: number; overdue: number; advance_credit: number; next_due_date: string | null; can_pay: boolean }
@@ -45,7 +45,7 @@ export default function ResidentHome() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Outstanding" value={dues.data ? money(dues.data.outstanding) : "…"}
           tone={dues.data && dues.data.overdue > 0 ? "red" : undefined}
-          hint={dues.data?.next_due_date ? `Next due ${date(dues.data.next_due_date)}` : undefined} />
+          hint={dueLabel(dues.data?.next_due_date)} />
         <Stat label="Open requests" value={srs.rows ? open.length : "…"} />
         <Stat label="Active subscriptions" value={subs.rows?.length ?? "…"} />
         <Stat label="Reminders" value={(reminders.rows ?? []).filter((r) => r.status === "active").length} />

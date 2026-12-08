@@ -17,7 +17,7 @@ export function TrendChart({ data, x, series, currency }:
             tickFormatter={(v: number) => (currency ? money(v).replace(/\.00$/, "") : String(v))} />
           <Tooltip formatter={(v) => (currency ? money(Number(v)) : String(v))} labelStyle={{ color: "#0f172a" }} />
           <Legend formatter={(v: string) => humanize(v)} />
-          {series.map((s, i) => <Line key={s} type="monotone" dataKey={s} stroke={i === 0 ? C1 : C2} strokeWidth={2} dot={{ r: 3 }} />)}
+          {series.map((s, i) => <Line key={s} type="monotone" dataKey={s} stroke={i === 0 ? C1 : C2} strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />)}
         </LineChart>
       </ResponsiveContainer>
     </div>
@@ -32,13 +32,13 @@ export function Bars({ data, x, y, horizontal }: { data: Record<string, unknown>
           <CartesianGrid stroke="#e2e8f0" horizontal={!horizontal} vertical={!!horizontal} />
           {horizontal ? <>
             <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={false} />
-            <YAxis type="category" dataKey={x} width={110} tick={{ fontSize: 12, fill: "#334155" }} tickLine={false} axisLine={false} />
+            <YAxis type="category" dataKey={x} width={140} tick={{ fontSize: 12, fill: "#334155" }} tickLine={false} axisLine={false} />
           </> : <>
             <XAxis dataKey={x} tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={false} />
             <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#64748b" }} tickLine={false} axisLine={false} width={40} />
           </>}
           <Tooltip />
-          <Bar dataKey={y} fill={C1} radius={horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]} maxBarSize={28} />
+          <Bar dataKey={y} fill={C1} radius={horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </div>

@@ -163,6 +163,21 @@ Living record of progress. Updated at the end of every phase.
 * Frontend: visitor pass codes and QR tokens are shown once, right after creation (the list endpoint never returns
   them). The sandbox checkout page (`/pay/mock/:orderId`) completes payments through the same signed webhook path as
   a real gateway.
+* Jobs: every periodic job is a plain function in `app/workers/jobs.py` (`JOBS` registry, own transaction per run,
+  idempotent). Celery beat builds its schedule from that registry, and `python -m app.workers.jobs run <name>|all`
+  runs the same code without Celery. Daily jobs run at fixed UTC times; jobs that need a project's local date (late
+  fees) loop over active projects.
+* Demo seed: `python -m app.seed.demo` drives the real API in-process (TestClient on one DB session, a savepoint per
+  request) so permissions, fee checks, approvals and audit apply exactly as in production. It runs in one
+  transaction, refuses a database that already has a company, and history is backdated only through timestamps.
+* Docker: upstream `minio/minio` and `minio/mc` images are no longer published on Docker Hub, so compose pins the
+  community build `pgsty/minio`. The API creates its private bucket on start (`python -m app.integrations.storage`)
+  instead of relying on an `mc` init container. Signed download URLs use `S3_PUBLIC_ENDPOINT_URL` (browser-reachable)
+  while the API talks to `S3_ENDPOINT_URL` on the Docker network. SSE-S3 headers are configurable
+  (`S3_SERVER_SIDE_ENCRYPTION`) because MinIO without a KMS rejects them; compose leaves them off.
+* `ENVIRONMENT=production` refuses to start with the development `SECRET_KEY` / `PAYMENT_WEBHOOK_SECRET`, any value
+  containing `change-me`, or `DEMO_MODE=true`.
+* Mock SMS / WhatsApp adapters log the message body outside production so one-time login codes are usable in a demo.
 * Reports: `GET /reports/portfolio` (per-project KPIs, totals, 6-month collections trend; needs
   `view_portfolio_analytics` or `view_reports`, scoped) and `GET /reports/operations` (requests by status, category
   and day; work orders by status). Values are labelled `calculated`. Occupied units are those with status
@@ -255,14 +270,33 @@ Living record of progress. Updated at the end of every phase.
   today, entry log). AI Command Center page plus a floating launcher on every shell: conversations, department
   status, suggestions, cards rendered by label, draft Confirm / Edit / Cancel.
 * Reports module (`backend/app/modules/reports/`) for the owner and manager dashboards.
+* Step 13 — operations and delivery: job registry + Celery app and beat (18 jobs), demo seed "Demo Residency"
+  (3 towers, 240 units, ~200 occupied, 6 months of billing, requests, community, services, household, concierge;
+  logins for owner, manager, resident, tenant, technician, gate, desk, helpdesk, admin), Dockerfiles (API image;
+  web image = Vite build served by nginx with `/api` proxy and SPA fallback), `docker-compose.yml` (postgres, redis,
+  minio, api, worker, beat, web, optional `seed` profile), root `.env.example` (placeholders only), README.
+  UX fixes from the browser pass: order modal preselects and requires a slot for visit items; modals confirm success
+  with a flash notice; charts no longer render mid-animation; overdue dues say "Overdue since"; assistant messages
+  render safe minimal markdown (`RichText`, React nodes only); dates outside the current year show the year.
 
 ## Pending
 
-Step 13 (see Next steps).
+Nothing from the build plan. See Next steps for hardening beyond the requested scope.
 
 ## Known bugs
 
 None open.
+
+Fixed during Step 13:
+* `CORS_ORIGINS` given as a comma-separated env value crashed startup (pydantic-settings JSON-decodes list fields
+  first); the field is now `NoDecode` and accepts comma-separated or JSON (test added).
+* The backend could not be installed as a package outside the dev venv (setuptools found both `app` and `alembic`);
+  `pyproject.toml` now declares the build system and limits discovery to `app*`.
+* Celery's redis transport needs `packaging`, which a clean image lacks; now a declared dependency.
+* S3 uploads always sent `ServerSideEncryption=AES256`, which MinIO without a KMS rejects; now configurable.
+* Local file storage checked containment with a string prefix (`var/storage2` would pass); now `Path.is_relative_to`.
+* The seed treated an empty `DEMO_PASSWORD=` as a too-short password; empty now means the default.
+* Mock SMS logged only the subject, so OTP login was unusable without a gateway.
 
 Fixed during Step 12:
 * Portfolio report counted occupied units with `status == "occupied"`, a value occupancy never sets; it now counts
@@ -277,6 +311,25 @@ Fixed during Step 3 testing:
 * Marking another user's notification read returned 204 — now 404.
 
 ## Test results
+
+Step 13 (2026-12-08):
+* `cd backend && pytest` → **163 tests: 162 passed, 1 skipped, 0 failed** (jobs 3, demo seed 2, config 3 added).
+  Same time-of-day skip as Step 12. `ruff` clean.
+* Frontend: `npm run build` clean; `npx vitest run` → **8 passed** (RichText escaping and year formatting added).
+* Full seed on an empty database: 65 s locally, 76 s in Docker (240 units, 897 payments, 47 service requests,
+  11 bookings, 41 subscriptions, 13 orders, 7 concierge requests).
+* Browser smoke (Playwright, scratch script, not committed) against the seed, both on Vite (:5173) and on the Docker
+  nginx build (:8080): every page of all six shells loads with no API errors and no page errors; the AI Command
+  Center renders cards for resident and manager (offline provider). The only console noise is the expected 401
+  from `/auth/refresh` before login.
+* Browser flows on both builds: resident raises a request; visitor pass shows a 6-digit code with QR once; service
+  order placed with the confirmed total; sandbox payment completes through the webhook path; gate verifies the pass
+  and logs entry; single-use pass is refused the second time.
+* Docker Compose stack started for real: all services healthy; API migrates and creates the bucket; demo seed via
+  `docker compose --profile seed run --rm seed`; login and OTP login through nginx; PNG upload stored in MinIO,
+  signed URL (localhost:9000) returns identical bytes, unsigned GET 403; beat dispatched `gate.walkin_timeout` and
+  the worker ran it. Built here with a sandbox-only CA added through a scratch Dockerfile variant because this
+  environment intercepts TLS; the committed Dockerfiles are unchanged by that and need no CA on a normal network.
 
 Step 12 (2026-12-08): `cd backend && pytest` → **155 tests: 154 passed, 1 skipped, 0 failed** (reports 2 added). The
 skip is `test_late_resident_cancellation_keeps_fee_but_manager_cancel_refunds`, which skips itself when no same-day
@@ -308,9 +361,11 @@ attachments/notifications/privacy 9). `ruff check app tests` clean.
 
 ## Next steps
 
-Step 13: Celery app and beat schedule wiring every job (draft expiry, late fees, SLA checks, PM generation, AMC
-reminders, visitor expiry and anonymisation, walk-in timeout, scheduled notices, poll closing, event reminders,
-subscription generation, household reminders, concierge SLA and quote expiry); demo seed "Demo Residency"
-(3 towers, ~240 synthetic units, example.com logins for Owner, Manager, Resident, Technician, Gate); Docker Compose
-(postgres, redis, minio, api, worker, beat, nginx serving the built frontend); README; `.env.example`; browser smoke
-test of each shell against the seed; final IMPLEMENTATION_LOG update.
+The requested build is complete. Suggested hardening beyond the brief:
+* Run `pytest -m live_llm` with a real `ANTHROPIC_API_KEY` (not run here: no key in this environment) and review
+  agent answers on the seeded data.
+* Real payment gateway adapter behind `PAYMENT_PROVIDER` (the mock path already uses signed webhooks).
+* Real SMS / WhatsApp / malware-scan adapters (interfaces exist: `notify_channels.get_channel`, `AttachmentScanner`).
+* Structured JSON logging and metrics; TLS termination in front of nginx with `COOKIE_SECURE=true`.
+* Committed end-to-end browser tests (the smoke and flow scripts used here were throwaway).
+* Code-split Recharts further if bundle size matters on slow networks (charts chunk ~128 kB gzip).

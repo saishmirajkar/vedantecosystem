@@ -11,7 +11,8 @@ interface FieldDef { key: string; label: string; type?: string; required?: boole
 interface RequestType { id: string; name: string; description: string | null; pricing_model: string; fields_schema: FieldDef[];
   price_estimate: string | null; service_fee: string; sla_minutes: number }
 
-function NewRequest({ type, unitId, onClose }: { type: RequestType; unitId: string; onClose: () => void }) {
+function NewRequest({ type, unitId, onClose, onDone }: { type: RequestType; unitId: string; onClose: () => void;
+  onDone: (msg: string) => void }) {
   const [details, setDetails] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState("");
   const act = useAct();
@@ -22,8 +23,8 @@ function NewRequest({ type, unitId, onClose }: { type: RequestType; unitId: stri
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button>
         <Button disabled={missing} loading={act.pending} onClick={() => act.run(async () => {
           await post("/concierge/requests", { unit_id: unitId, request_type_id: type.id, details, notes: notes || null, expected_fee: fee }, true);
-          onClose();
-        }, "Request sent to the concierge desk")}>{fee ? `Request · ${money(fee)}` : "Send request"}</Button></>}>
+          onDone("Request sent to the concierge desk");
+        })}>{fee ? `Request · ${money(fee)}` : "Send request"}</Button></>}>
       {type.description && <p className="text-sm text-slate-600">{type.description}</p>}
       {type.fields_schema.map((f) => (
         <Field key={f.key} label={`${f.label}${f.required ? "" : " (optional)"}`}>
@@ -79,10 +80,12 @@ export default function ResidentConcierge() {
   const reqs = useList("concierge", "/concierge/requests", { unit_id: unitId, page_size: 50 }, { enabled: !!unitId });
   const [type, setType] = useState<RequestType | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
   if (!unit) return <Empty>No unit linked.</Empty>;
   return (
     <div className="space-y-4">
       <PageHeader title="Lifestyle concierge" subtitle="Travel, tickets, reservations, couriers, gifting and more, handled by the desk." />
+      <Feedback error={null} notice={flash} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {(types.rows ?? []).map((t) => (
           <button key={t.id} onClick={() => setType(t)} className="rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-brand">
@@ -97,7 +100,7 @@ export default function ResidentConcierge() {
           columns={[{ key: "number", label: "Number" }, { key: "type", label: "Service", render: (r) => String((r.request_type as Row).name) },
             { key: "status", label: "Status" }, { key: "due_at", label: "Due" }, { key: "created_at", label: "Raised" }]} />
       </Card>
-      {type && <NewRequest type={type} unitId={unit.unit_id} onClose={() => setType(null)} />}
+      {type && <NewRequest type={type} unitId={unit.unit_id} onClose={() => setType(null)} onDone={(m) => { setType(null); setFlash(m); }} />}
       {open && <Detail id={open} onClose={() => setOpen(null)} />}
     </div>
   );

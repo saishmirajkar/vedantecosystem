@@ -2,7 +2,7 @@ import { useState } from "react";
 import { post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useGet, useList, type Row } from "@/lib/data";
-import { date, money } from "@/lib/format";
+import { date, money, todayISO } from "@/lib/format";
 import { useAct } from "@/lib/mutate";
 import { Badge, Button, Card, DataTable, Empty, Field, Input, Modal, PageHeader, Stat, Tabs } from "@/components/ui";
 import { Feedback } from "@/components/Feedback";
@@ -34,7 +34,8 @@ export default function ResidentBilling() {
         <Stat label="Outstanding" value={d ? money(d.outstanding) : "…"} />
         <Stat label="Overdue" value={d ? money(d.overdue) : "…"} tone={d && d.overdue > 0 ? "red" : undefined} />
         <Stat label="Advance credit" value={d ? money(d.advance_credit) : "…"} tone={d && d.advance_credit > 0 ? "green" : undefined} />
-        <Stat label="Next due" value={d?.next_due_date ? date(d.next_due_date) : "—"} />
+        <Stat label={d?.next_due_date && d.next_due_date < todayISO() ? "Oldest unpaid due" : "Next due"} value={d?.next_due_date ? date(d.next_due_date) : "—"}
+          tone={d?.next_due_date && d.next_due_date < todayISO() ? "red" : undefined} />
       </div>
       {d && d.can_pay && d.outstanding > 0 && (
         <Card title="Pay online">

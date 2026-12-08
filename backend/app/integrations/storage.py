@@ -26,6 +26,10 @@ class Storage(ABC):
     @abstractmethod
     def delete(self, key: str) -> None: ...
 
+    def ensure_ready(self) -> None:
+        """Create whatever the backend needs before first use (idempotent). Nothing by default."""
+        return None
+
 
 class LocalStorage(Storage):
     def __init__(self, root: str):
@@ -34,7 +38,7 @@ class LocalStorage(Storage):
 
     def _path(self, key: str) -> Path:
         p = (self.root / key).resolve()
-        if not str(p).startswith(str(self.root.resolve())):
+        if not p.is_relative_to(self.root.resolve()):
             raise NotFound()
         return p
 
@@ -81,12 +85,29 @@ class S3Storage(Storage):
 
         s = get_settings()
         self.bucket = s.s3_bucket
-        self.client = boto3.client("s3", endpoint_url=s.s3_endpoint_url, aws_access_key_id=s.s3_access_key,
-                                   aws_secret_access_key=s.s3_secret_key, region_name=s.s3_region)
+        creds = dict(aws_access_key_id=s.s3_access_key, aws_secret_access_key=s.s3_secret_key, region_name=s.s3_region)
+        self.client = boto3.client("s3", endpoint_url=s.s3_endpoint_url, **creds)
+        # Signed URLs embed the host, so sign with the browser-reachable endpoint when one is configured.
+        self.signer = (boto3.client("s3", endpoint_url=s.s3_public_endpoint_url, **creds)
+                       if s.s3_public_endpoint_url else self.client)
+
+    def ensure_ready(self) -> None:
+        from botocore.exceptions import ClientError
+
+        try:
+            self.client.head_bucket(Bucket=self.bucket)
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") not in ("404", "NoSuchBucket", "NotFound"):
+                raise
+            # New buckets are private by default; objects are only reachable through signed URLs.
+            region = get_settings().s3_region
+            extra = {} if region == "us-east-1" else {"CreateBucketConfiguration": {"LocationConstraint": region}}
+            self.client.create_bucket(Bucket=self.bucket, **extra)
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
+        sse = get_settings().s3_server_side_encryption
         self.client.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type,
-                               ServerSideEncryption="AES256")
+                               **({"ServerSideEncryption": sse} if sse else {}))
 
     def get(self, key: str) -> bytes:
         return self.client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
@@ -95,7 +116,7 @@ class S3Storage(Storage):
         self.client.delete_object(Bucket=self.bucket, Key=key)
 
     def signed_url(self, key: str, filename: str, expires_seconds: int) -> str:
-        return self.client.generate_presigned_url(
+        return self.signer.generate_presigned_url(
             "get_object", ExpiresIn=expires_seconds,
             Params={"Bucket": self.bucket, "Key": key, "ResponseContentDisposition": f'attachment; filename="{filename}"'})
 
@@ -121,3 +142,8 @@ def get_storage() -> Storage:
 
 def get_scanner() -> AttachmentScanner:
     return AttachmentScanner()
+
+
+if __name__ == "__main__":  # `python -m app.integrations.storage` prepares storage (used on container start)
+    get_storage().ensure_ready()
+    print(f"storage ready: {get_settings().storage_backend}")

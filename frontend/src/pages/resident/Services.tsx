@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useList, type Row } from "@/lib/data";
@@ -9,10 +9,12 @@ import { Button, Card, DataTable, Empty, Field, Input, Modal, PageHeader, Select
 import { Feedback } from "@/components/Feedback";
 
 interface Item { id: string; name: string; provider_id: string; provider_name: string; category_code: string; price: string;
-  tax_rate: string; unit_of_measure: string; subscribable: boolean; description: string | null; lead_time_hours: number }
+  tax_rate: string; unit_of_measure: string; subscribable: boolean; description: string | null; lead_time_hours: number;
+  is_visit: boolean }
 interface Slot { id: string; start_time: string; end_time: string; available: boolean; remaining: number }
 
-function OrderModal({ item, projectId, unitId, onClose }: { item: Item; projectId: string; unitId: string; onClose: () => void }) {
+function OrderModal({ item, projectId, unitId, onClose, onDone }: { item: Item; projectId: string; unitId: string; onClose: () => void;
+  onDone: (msg: string) => void }) {
   const [mode, setMode] = useState<"once" | "subscribe">("once");
   const [qty, setQty] = useState(1);
   const [day, setDay] = useState(todayISO(1));
@@ -21,6 +23,10 @@ function OrderModal({ item, projectId, unitId, onClose }: { item: Item; projectI
   const slots = useList<Slot>("slots", "/services/slots", { project_id: projectId, provider_id: item.provider_id, date: day,
     catalog_item_id: item.id });
   const act = useAct();
+  const free = (slots.rows ?? []).filter((s) => s.available);
+  // preselect the first free slot; a visit service cannot be booked without one
+  useEffect(() => { if (!free.some((s) => s.id === slot)) setSlot(free[0]?.id ?? ""); }, [slots.rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const slotMissing = mode === "once" && (slots.isLoading || (item.is_visit && !slot));
   const total = lineTotal(Number(item.price), qty, Number(item.tax_rate));
   const submit = () => act.run(async () => {
     if (mode === "once") {
@@ -30,12 +36,12 @@ function OrderModal({ item, projectId, unitId, onClose }: { item: Item; projectI
       await post("/services/subscriptions", { unit_id: unitId, catalog_item_id: item.id, quantity: qty, frequency: freq,
         start_date: day, expected_unit_total: total.toFixed(2) }, true);
     }
-    onClose();
-  }, mode === "once" ? "Order placed" : "Subscription started");
+    onDone(mode === "once" ? `Order placed · ${money(total)}` : "Subscription started");
+  });
   return (
     <Modal open onClose={onClose} title={item.name}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button loading={act.pending} onClick={submit}>{mode === "once" ? `Place order · ${money(total)}` : `Subscribe · ${money(total)} per delivery`}</Button></>}>
+        <Button loading={act.pending} disabled={slotMissing || qty <= 0} onClick={submit}>{mode === "once" ? `Place order · ${money(total)}` : `Subscribe · ${money(total)} per delivery`}</Button></>}>
       <p className="text-sm text-slate-600">{item.provider_name} · {money(item.price)} per {item.unit_of_measure}
         {Number(item.tax_rate) ? ` + ${item.tax_rate}% tax` : ""}</p>
       {item.subscribable && <Tabs value={mode} onChange={setMode} tabs={[{ value: "once", label: "One-time" }, { value: "subscribe", label: "Subscribe" }]} />}
@@ -43,9 +49,12 @@ function OrderModal({ item, projectId, unitId, onClose }: { item: Item; projectI
         <Field label={`Quantity (${item.unit_of_measure})`}><Input type="number" min={1} step="any" value={qty} onChange={(e) => setQty(Number(e.target.value))} /></Field>
         <Field label={mode === "once" ? "Date" : "Start date"}><Input type="date" min={todayISO()} value={day} onChange={(e) => setDay(e.target.value)} /></Field>
       </div>
-      {mode === "once" && (slots.rows ?? []).length > 0 && (
-        <Field label="Slot"><Select value={slot} placeholder="Any time" onChange={(e) => setSlot(e.target.value)}
-          options={(slots.rows ?? []).filter((s) => s.available).map((s) => ({ value: s.id, label: `${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)} (${s.remaining} left)` }))} /></Field>
+      {mode === "once" && free.length > 0 && (
+        <Field label="Slot"><Select value={slot} placeholder={item.is_visit ? undefined : "Any time"} onChange={(e) => setSlot(e.target.value)}
+          options={free.map((s) => ({ value: s.id, label: `${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)} (${s.remaining} left)` }))} /></Field>
+      )}
+      {mode === "once" && !slots.isLoading && free.length === 0 && item.is_visit && (
+        <p className="text-sm text-amber-700">No free slots on this date. Try another day.</p>
       )}
       {mode === "subscribe" && (
         <Field label="Frequency"><Select value={freq} onChange={(e) => setFreq(e.target.value)}
@@ -88,12 +97,13 @@ export default function ResidentServices() {
   const subs = useList("subs", "/services/subscriptions", { unit_id: unitId }, { enabled: !!unitId });
   const act = useAct();
   const [rate, setRate] = useState<Row | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
   if (!unit) return <Empty>No unit linked.</Empty>;
   return (
     <div>
       <PageHeader title="Essential services" subtitle="Milk, groceries, laundry, car wash, cleaning and more from approved providers." />
       <Tabs value={tab} onChange={setTab} tabs={[{ value: "shop", label: "Order" }, { value: "orders", label: "My orders" }, { value: "subscriptions", label: "Subscriptions" }]} />
-      <Feedback error={act.error} notice={act.notice} />
+      <Feedback error={act.error} notice={act.notice ?? flash} />
       {tab === "shop" && (
         <>
           <div className="mb-3 flex flex-wrap gap-2">
@@ -135,7 +145,8 @@ export default function ResidentServices() {
           {subs.rows?.length === 0 && <Empty>No subscriptions.</Empty>}
         </div>
       )}
-      {item && <OrderModal item={item} projectId={unit.project_id} unitId={unit.unit_id} onClose={() => setItem(null)} />}
+      {item && <OrderModal item={item} projectId={unit.project_id} unitId={unit.unit_id} onClose={() => setItem(null)}
+        onDone={(m) => { setItem(null); setFlash(m); }} />}
       {rate && (
         <Modal open onClose={() => setRate(null)} title={`Confirm ${String(rate.number)}`}>
           <p className="text-sm">Did you receive this order in good condition?</p>

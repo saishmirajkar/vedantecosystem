@@ -7,7 +7,7 @@ import { useAct } from "@/lib/mutate";
 import { Button, Card, DataTable, Field, Input, Modal, PageHeader, Select, StatusBadge, Textarea } from "@/components/ui";
 import { Feedback } from "@/components/Feedback";
 
-function NewRequest({ open, onClose }: { open: boolean; onClose: () => void }) {
+function NewRequest({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (msg: string) => void }) {
   const { unitId } = useAuth();
   const cats = useList<{ code: string; name: string }>("cats", "/ticket-categories");
   const [f, setF] = useState({ title: "", description: "", category_code: "", resident_urgency: "normal" });
@@ -22,8 +22,8 @@ function NewRequest({ open, onClose }: { open: boolean; onClose: () => void }) {
   const submit = () => act.run(async () => {
     await post("/service-requests", { ...f, unit_id: unitId, category_code: f.category_code || null }, true);
     setF({ title: "", description: "", category_code: "", resident_urgency: "normal" });
-    onClose();
-  }, "Request submitted");
+    onDone("Request submitted. You'll be notified as it progresses.");
+  });
   return (
     <Modal open={open} onClose={onClose} title="New service request"
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button>
@@ -88,17 +88,19 @@ export default function ResidentRequests() {
   const { unitId } = useAuth();
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
   const srs = useList("srs", "/service-requests", { unit_id: unitId, page_size: 50 }, { enabled: !!unitId });
   return (
     <div>
       <PageHeader title="Service requests" subtitle="Report a problem in your home or a common area and track it to closure."
         actions={<Button onClick={() => setCreating(true)}>New request</Button>} />
+      <div className="mb-3"><Feedback error={null} notice={flash} /></div>
       <Card>
         <DataTable rows={srs.rows} onRow={(r) => setOpen(String(r.id))} empty="No requests yet."
           columns={[{ key: "number", label: "Number" }, { key: "title", label: "Title" }, { key: "category_name", label: "Category" },
             { key: "priority", label: "Priority" }, { key: "status", label: "Status" }, { key: "created_at", label: "Raised" }]} />
       </Card>
-      <NewRequest open={creating} onClose={() => setCreating(false)} />
+      <NewRequest open={creating} onClose={() => setCreating(false)} onDone={(m) => { setCreating(false); setFlash(m); }} />
       {open && <Detail id={open} onClose={() => setOpen(null)} />}
     </div>
   );
