@@ -112,6 +112,17 @@ Living record of progress. Updated at the end of every phase.
 * Household: appliance service and warranty reminders, pet vaccination and document expiry reminders are created
   and kept in sync automatically; marking an appliance-service reminder done records the service as done today.
   The reminder job notifies once per due date, `notify_days_before` ahead.
+* Concierge: default request types are company-wide (`project_id` NULL); company-wide types can only be created
+  or edited by a company-level catalog manager, project types by that project's managers. Request details are
+  validated against the type's field schema (unknown keys rejected, so card/ID numbers cannot be smuggled in as
+  extra fields). Free-form types accept a single `description`.
+* Concierge: fixed-price types require `expected_fee` at submission; quote / pass-through types require the
+  resident to accept a quote by its `params_hash` (or exact `expected_total`); a new quote supersedes the previous
+  one and staff cannot accept on a resident's behalf. Work cannot start on quote-priced requests before
+  acceptance. Billing happens at fulfilment only: pass-through amounts untaxed, service fee taxed (two invoice
+  lines, `concierge_request` and `concierge_service_fee`).
+* Concierge: residents may cancel until work starts; after that only staff can. Partner identity, assignee and SLA
+  state are staff-only fields. SLA breaches are escalated once (recorded as a request event).
 * Essential services: vendor/provider staff (StaffProfile with `vendor_id` or `service_provider_id`) fulfil only their
   own provider's orders; in-house desk staff fulfil all orders in their project.
 
@@ -168,9 +179,14 @@ Living record of progress. Updated at the end of every phase.
   household/owner visibility, signed downloads and soft delete; monthly summary, calendar and overview.
   Gate entries now record the domestic staff member's id.
 
+* Step 9 — concierge: default catalog with dynamic fields, project-specific types, internal partners, requests
+  with schema validation, acknowledge/assign/start/decline/cancel/fulfil/confirm with an event trail, versioned
+  quotes bound to a params hash, billing on fulfilment, partner rating, low-rating alerts, SLA escalation and quote
+  expiry jobs.
+
 ## Pending
 
-Steps 9–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
+Steps 10–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
 
 ## Known bugs
 
@@ -185,6 +201,8 @@ Fixed during Step 3 testing:
 * Marking another user's notification read returned 204 — now 404.
 
 ## Test results
+
+Step 9 (2026-12-08): `cd backend && pytest` → **119 passed, 0 skipped** (concierge 6 added). `ruff` clean.
 
 Step 8 (2026-12-08): `cd backend && pytest` → **113 passed, 0 skipped** (household 10 added). `ruff` clean.
 
@@ -201,8 +219,10 @@ attachments/notifications/privacy 9). `ruff check app tests` clean.
 
 ## Next steps
 
-Step 9: Concierge (`app/modules/concierge`): request types (catalog, company or project level), partners, requests
-by residents (`create_concierge_request`), staff acknowledge/quote/start/fulfil/decline (`fulfil_concierge_request`),
-quotes that need resident acceptance with `expected_fee`, billing via `post_charge(source_type="concierge_request")`
-on fulfilment, cancellation and confirmation with rating, privacy (request contents need `view_household_private`
-for other household members); router + tests. Then Steps 10–13 as in the roadmap.
+Step 10: AI tool framework (`app/ai_tools/`): typed tool registry (name, department, input/output Pydantic models,
+required permission, read vs draft), scope enforcement through `AccessContext`, drafts for every write (no direct
+writes; confirmation executes the same service function with the user's own context), per-department toolsets
+(property, community, essential_services, household, concierge, billing) wrapping the services built in Steps 4–9.
+Step 11: orchestrator (`app/orchestrator/`): agent registry, intent router, dispatcher, conversation context,
+response builder, approval/draft manager; providers `anthropic` (behind the provider interface), `offline`
+(deterministic rules) and `scripted` (tests); `/ai` routes; tests for scoping, draft confirmation and refusal paths.
