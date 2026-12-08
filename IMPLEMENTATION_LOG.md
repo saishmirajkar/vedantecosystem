@@ -63,6 +63,26 @@ Living record of progress. Updated at the end of every phase.
 * Property: technicians and vendors see only work orders assigned to them (or their vendor) and the linked
   requests; they can view ticket photos in their project (staff), but not residents' private data.
 * SQLAlchemy sessions use autoflush (read-after-write consistency inside services).
+* Community: every cost-bearing resident action (paid booking, paid RSVP) must echo the fee shown to the user as
+  `expected_fee`; a missing or different value returns 409 `fee_mismatch` with the current fee. This is the
+  "confirmation for cost-bearing actions" rule applied at the API level (the AI layer uses the same contract).
+* Community: amenity fees are per slot. Resident cancellations inside `cancellation_hours` keep the fee; earlier
+  resident cancellations and any management cancellation reverse it. Deposits are recorded on the booking only
+  (no deposit capture: payments are sandbox-only and deposits are out of scope for the ledger).
+* Community: bookings needing approval are not billed until approved (`amenity_booking.approve` handler).
+* Community: walk-in visitors are approved in-app only by residents of that unit (`approve_visitor` on a unit grant).
+  A guard records a phone confirmation separately (`phone_approved` / `phone_rejected`) so the audit shows who
+  decided. Unanswered walk-ins become `timed_out` after `walkin_approval_timeout_minutes`; only the phone path can
+  then decide. Walk-in approval is requested when the entry is logged, so the spec's separate `request-approval`
+  endpoint is not needed.
+* Community: pass codes are unique among *active* passes per project (partial unique index); collisions are retried.
+  Guards never see the code or QR token of a pass (only verify it) and see masked phone numbers.
+* Community: poll `voting_basis=unit` means one ballot per unit shared by all its residents (unique voter_key);
+  `resident` means one per person. Staff cannot vote. Results follow `results_visibility` for residents; staff always
+  see live counts.
+* Community: event RSVP fees are billed per attendee under the `misc` charge type; changing the head count reverses
+  the old charge and bills the new one; cancelling the event reverses all charges.
+* Community: the resident directory is opt-in per field and lists only users with an active unit grant.
 
 ## Completed
 
@@ -92,9 +112,20 @@ Living record of progress. Updated at the end of every phase.
   idempotently (with catch-up), AMC contracts with renewal reminders, inspections raising work orders, meter readings
   with anomaly detection.
 
+* Step 6 — community management: amenities (exclusive/shared, slots, hours, advance window, blackout dates, per-unit
+  limits, tower restriction, optional overdue-dues restriction), availability, bookings (exclusion constraint for
+  exclusive slots, row lock for shared capacity, fee confirmation, billing via `post_charge`, approval flow,
+  cancellation with refund window, check-in/complete/no-show); visitor passes (numeric code + QR token, default
+  evening window, revoke), gate console (verify, pre-approved entry, walk-in resident approval, guard phone
+  confirmation, timeouts, leave-at-gate parcels, exit, active/overstay list, expected list, scoped logs with
+  masking), visitor data anonymisation job; notices (audience by tower/owners/tenants, scheduling job, read stats);
+  polls (single/multiple, unit/resident basis, results visibility, close + auto-close job); events (RSVP with
+  capacity and fees, cancellation reversal, reminder job); incidents and emergency alerts (urgent notifications to
+  security and managers, transitions); emergency contacts; opt-in directory.
+
 ## Pending
 
-Steps 6–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
+Steps 7–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
 
 ## Known bugs
 
@@ -110,6 +141,8 @@ Fixed during Step 3 testing:
 
 ## Test results
 
+Step 6 (2026-12-08): `cd backend && pytest` → **92 passed, 0 skipped** (community 21 added). `ruff check` clean.
+
 Step 5 (2026-12-07): `cd backend && pytest` → **71 passed** (property 13 added). `ruff check` clean.
 
 Step 4 (2026-12-07): `cd backend && pytest` → **58 passed** (billing 20 added). `ruff check` clean.
@@ -119,7 +152,10 @@ attachments/notifications/privacy 9). `ruff check app tests` clean.
 
 ## Next steps
 
-Step 6: Community management services/router/tests (amenities and bookings with the exclusion constraint, fees via
-`billing.post_charge`, approvals, overdue restriction flag; visitor passes with codes/QR tokens, walk-in approvals,
-gate entries/exits, staff attendance; notices with reads; polls with one ballot per unit; events with RSVP;
-incidents; emergency contacts; directory with opt-in).
+Step 7: Essential services (`app/modules/essential_services`): service catalog (categories, providers, offerings,
+slots with capacity), one-off orders and subscriptions with pause/skip, fee confirmation (`expected_fee`) and billing
+via `billing.post_charge(source_type="service_order")`, day sheet for `fulfil_service_order` staff, proof of
+delivery, cancellation reversal, ratings; router + tests. Then Step 8 household (profile, vehicles, pets,
+appliances with warranty reminders, domestic staff with gate passes via `VisitorPass.domestic_staff_link_id`,
+document vault with privacy), Step 9 concierge (request types, quotes needing resident acceptance, fulfilment,
+billing), then Steps 10–13 as in the roadmap.
