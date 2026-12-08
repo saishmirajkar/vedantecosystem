@@ -66,6 +66,10 @@ export function cell(key: string, v: unknown): string {
   if (Array.isArray(v)) return v.map((x) => (typeof x === "object" ? JSON.stringify(x) : String(x))).join(", ");
   if (typeof v === "object") return Object.entries(v as Record<string, unknown>).map(([k, x]) => `${k}: ${x}`).join(", ");
   const s = String(v);
+  const numeric = /^-?\d+(\.\d+)?$/.test(s);
+  // Counts ("units_overdue", "open_count") and rates ("collection_rate", already in percent) are not money.
+  if (numeric && /(^units_|^num_|_count$|^count)/.test(key)) return s;
+  if (numeric && /(_rate|percent|pct)/.test(key)) return `${s}%`;
   if (/(fee|total|amount|price|outstanding|overdue|billed|collected|spend|cost|credit|balance|tax)/.test(key) &&
     /^-?\d+(\.\d+)?$/.test(s)) return money(s);
   if (/^\d{4}-\d{2}-\d{2}T/.test(s)) return dateTime(s);

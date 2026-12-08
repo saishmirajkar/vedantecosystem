@@ -45,3 +45,11 @@ describe("dateTime", () => {
     expect(dateTime("2036-12-08T13:49:00Z")).toContain("2036");
   });
 });
+
+describe("cell formatting of AI metrics", () => {
+  it("keeps counts and rates out of currency", () => {
+    expect(cell("units_overdue", 99)).toBe("99");
+    expect(cell("collection_rate", 0.1)).toBe("0.1%");
+    expect(cell("overdue", "568239.50")).toContain("5,68,239.50");
+  });
+});
