@@ -83,6 +83,23 @@ Living record of progress. Updated at the end of every phase.
 * Community: event RSVP fees are billed per attendee under the `misc` charge type; changing the head count reverses
   the old charge and bills the new one; cancelling the event reverses all charges.
 * Community: the resident directory is opt-in per field and lists only users with an active unit grant.
+* Fee confirmation (`FeeChanged` / `check_fee`) lives in `billing.service` and is shared by all pillars.
+* Essential services: delivery items close at the provider's `cutoff_time` the day before *and* `lead_time_hours`
+  before the slot (or midnight); home visits (`is_visit`) use the lead time only, so same-day visits are possible.
+* Essential services: orders are billed when delivery is proven (4-digit OTP sent to residents at dispatch, or a
+  `delivery_proof` photo uploaded by the delivering staff member), never at placement. Each item is its own invoice
+  line (`billing.post_charges`, one invoice per order in per_order mode) so items can be reversed individually.
+  Five wrong OTPs lock OTP proof for that order; the failed attempts are committed (the endpoint returns 422 without
+  rolling back) so the limit cannot be bypassed.
+* Essential services: providers and catalog items are company-level master data; editing a provider or its items
+  requires `manage_service_catalog` on every project it is assigned to. Prices are locked into subscriptions at
+  creation; later catalog price changes apply to new orders/subscriptions only.
+* Essential services: subscription changes (skip, vacation, pause, edit, cancel) take effect from the first date
+  whose cut-off has not passed; orders inside the cut-off stay. Generation is idempotent (unique subscription +
+  occurrence date) and revives orders cancelled by pauses or schedule edits when the date becomes deliverable
+  again. `resume` ends open-ended pauses only; planned skips and vacations stay.
+* Essential services: vendor/provider staff (StaffProfile with `vendor_id` or `service_provider_id`) fulfil only their
+  own provider's orders; in-house desk staff fulfil all orders in their project.
 
 ## Completed
 
@@ -123,9 +140,17 @@ Living record of progress. Updated at the end of every phase.
   capacity and fees, cancellation reversal, reminder job); incidents and emergency alerts (urgent notifications to
   security and managers, transitions); emergency contacts; opt-in directory.
 
+* Step 7 — essential services: default categories, providers with slot templates and cut-offs, project/category
+  assignments, catalog with project visibility, lazily materialised slots with atomic capacity booking, one-off
+  orders (single provider/category, available days, lead time/cut-off, fee confirmation), staff accept/dispatch/
+  fail, resident/staff cancellation with slot release, OTP or photo proof with attempt limit, billing on delivery,
+  rating with provider average and low-rating alerts, day sheet with item totals; subscriptions (daily, alternate
+  days, weekly, fortnightly, monthly, custom), idempotent generation over the horizon, skip/vacation/pause/resume,
+  edits and cancellation from the first changeable date.
+
 ## Pending
 
-Steps 7–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
+Steps 8–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
 
 ## Known bugs
 
@@ -141,6 +166,8 @@ Fixed during Step 3 testing:
 
 ## Test results
 
+Step 7 (2026-12-08): `cd backend && pytest` → **103 passed, 0 skipped** (essential services 11 added). `ruff` clean.
+
 Step 6 (2026-12-08): `cd backend && pytest` → **92 passed, 0 skipped** (community 21 added). `ruff check` clean.
 
 Step 5 (2026-12-07): `cd backend && pytest` → **71 passed** (property 13 added). `ruff check` clean.
@@ -152,10 +179,9 @@ attachments/notifications/privacy 9). `ruff check app tests` clean.
 
 ## Next steps
 
-Step 7: Essential services (`app/modules/essential_services`): service catalog (categories, providers, offerings,
-slots with capacity), one-off orders and subscriptions with pause/skip, fee confirmation (`expected_fee`) and billing
-via `billing.post_charge(source_type="service_order")`, day sheet for `fulfil_service_order` staff, proof of
-delivery, cancellation reversal, ratings; router + tests. Then Step 8 household (profile, vehicles, pets,
-appliances with warranty reminders, domestic staff with gate passes via `VisitorPass.domestic_staff_link_id`,
-document vault with privacy), Step 9 concierge (request types, quotes needing resident acceptance, fulfilment,
-billing), then Steps 10–13 as in the roadmap.
+Step 8: Household (`app/modules/household`): profile, vehicles (unique registration per project), pets,
+appliances with warranty/service reminders (job), domestic staff with schedules, gate passes via
+`VisitorPass.domestic_staff_link_id` (recurring pass, attendance from gate entries), suspend/revoke, document vault
+(restricted attachment purpose `household_document`, owner/tenant privacy, never government ID numbers); router +
+tests. Then Step 9 concierge (request types, partners, quotes needing resident acceptance with `expected_fee`,
+fulfilment, billing via `post_charge(source_type="concierge_request")`), then Steps 10–13 as in the roadmap.

@@ -17,6 +17,7 @@ from app.core.errors import AppError, Conflict, Forbidden, InvalidTransition, No
 from app.core.scope import AccessContext, get_scoped_or_404
 from app.core.utils import local_today, money, next_number, tz, utcnow
 from app.modules.billing import service as billing
+from app.modules.billing.service import check_fee
 from app.modules.community.models import (
     ACTIVE_BOOKING_STATES,
     Amenity,
@@ -62,11 +63,6 @@ from app.modules.platform_core.recipients import users_with_permission
 from app.modules.platform_core.service import project_settings, project_timezone
 
 
-class FeeChanged(AppError):
-    status_code = 409
-    code = "fee_mismatch"
-
-
 class DuesOverdue(AppError):
     status_code = 403
     code = "dues_overdue"
@@ -81,12 +77,6 @@ def _unit(db: Session, unit_id: uuid.UUID) -> Unit:
 
 def _require_unit(ctx: AccessContext, unit: Unit, perm: str) -> None:
     ctx.require(perm, project_id=unit.project_id, tower_id=unit.tower_id, unit_id=unit.id, visible_perm="view_units")
-
-
-def check_fee(expected: Decimal | None, actual: Decimal, what: str) -> None:
-    """Cost-bearing actions require the caller to confirm the exact fee they were shown."""
-    if actual > 0 and (expected is None or money(expected) != money(actual)):
-        raise FeeChanged(f"{what} costs {money(actual)}; confirm by sending expected_fee", details={"fee": str(actual)})
 
 
 # ===================================================================================================== audiences

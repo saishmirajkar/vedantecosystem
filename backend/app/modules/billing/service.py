@@ -78,6 +78,17 @@ OPEN_STATES = ("issued", "partially_paid")
 CYCLE_MONTHS = {"monthly": 1, "quarterly": 3, "annual": 12}
 
 
+class FeeChanged(AppError):
+    status_code = 409
+    code = "fee_mismatch"
+
+
+def check_fee(expected: Decimal | None, actual: Decimal, what: str) -> None:
+    """Cost-bearing actions require the caller to echo the exact amount they were shown (`expected_fee`)."""
+    if actual > 0 and (expected is None or money(expected) != money(actual)):
+        raise FeeChanged(f"{what} costs {money(actual)}; confirm by sending expected_fee", details={"fee": str(actual)})
+
+
 class InvalidSignature(AppError):
     status_code = 400
     code = "invalid_signature"
@@ -459,36 +470,57 @@ def post_charge(db: Session, *, unit_id: uuid.UUID, charge_code: str, descriptio
     `amount` excludes tax. Idempotent per (source_type, source_id). Mode follows the project's
     `billing.adhoc_billing_mode`: per_order -> an ad-hoc invoice now; consolidated -> a pending charge that the next
     cycle invoice picks up."""
-    amount = money(amount)
-    if amount <= 0:
+    return post_charges(db, unit_id=unit_id, charge_code=charge_code, actor_id=actor_id, lines=[
+        {"description": description, "amount": amount, "tax_rate": tax_rate, "source_type": source_type,
+         "source_id": source_id}])
+
+
+def post_charges(db: Session, *, unit_id: uuid.UUID, charge_code: str, lines: list[dict[str, Any]],
+                 actor_id: uuid.UUID | None = None) -> dict[str, Any]:
+    """Bill several lines of one pillar action (e.g. the items of a service order) together: one ad-hoc invoice in
+    per_order mode, one pending charge per line in consolidated mode. Each line is
+    {description, amount (excl. tax), tax_rate|None, source_type, source_id} and is idempotent per source, so each
+    line can be reversed on its own with `reverse_charge`."""
+    lines = [dict(ln, amount=money(ln["amount"])) for ln in lines if money(ln["amount"]) > 0]
+    if not lines:
         return {"mode": "none"}
-    line = db.execute(select(InvoiceLine).where(InvoiceLine.source_type == source_type,
-                                                InvoiceLine.source_id == source_id)).scalar_one_or_none()
+    first = lines[0]
+    line = db.execute(select(InvoiceLine).where(InvoiceLine.source_type == first["source_type"],
+                                                InvoiceLine.source_id == first["source_id"])).scalar_one_or_none()
     if line is not None:
         inv = db.get(Invoice, line.invoice_id)
-        return {"mode": "per_order", "invoice_id": inv.id, "invoice_number": inv.number, "total": line.total,
+        return {"mode": "per_order", "invoice_id": inv.id, "invoice_number": inv.number, "total": inv.total,
                 "replayed": True}
-    pending = db.execute(select(PendingCharge).where(PendingCharge.source_type == source_type,
-                                                     PendingCharge.source_id == source_id)).scalar_one_or_none()
+    pending = db.execute(select(PendingCharge).where(PendingCharge.source_type == first["source_type"],
+                                                     PendingCharge.source_id == first["source_id"])
+                         ).scalar_one_or_none()
     if pending is not None:
         return {"mode": "consolidated", "pending_charge_id": pending.id, "total": pending.amount, "replayed": True}
     unit = db.get(Unit, unit_id)
     if unit is None:
         raise NotFound()
     ct = charge_type(db, charge_code)
-    rate = ct.default_tax_rate if tax_rate is None else Decimal(tax_rate)
+    for ln in lines:
+        ln["tax_rate"] = ct.default_tax_rate if ln.get("tax_rate") is None else Decimal(ln["tax_rate"])
     s = project_settings(db, unit.project_id)
     if s.billing.adhoc_billing_mode == "consolidated" and charge_code != "late_fee":
-        pc = PendingCharge(project_id=unit.project_id, unit_id=unit.id, charge_type_id=ct.id, description=description,
-                           amount=amount, tax_rate=rate, source_type=source_type, source_id=source_id)
-        db.add(pc)
-        db.flush()
-        return {"mode": "consolidated", "pending_charge_id": pc.id, "total": amount + tax_of(amount, rate)}
+        ids = []
+        total = Decimal("0")
+        for ln in lines:
+            pc = PendingCharge(project_id=unit.project_id, unit_id=unit.id, charge_type_id=ct.id,
+                               description=ln["description"][:255], amount=ln["amount"], tax_rate=ln["tax_rate"],
+                               source_type=ln["source_type"], source_id=ln["source_id"])
+            db.add(pc)
+            db.flush()
+            ids.append(pc.id)
+            total += ln["amount"] + tax_of(ln["amount"], ln["tax_rate"])
+        return {"mode": "consolidated", "pending_charge_id": ids[0], "pending_charge_ids": ids, "total": money(total)}
     today = local_today(project_timezone(db, unit.project_id))
     inv = create_invoice(db, unit=unit, invoice_type="adhoc", issue_date=today,
                          due_date=today + timedelta(days=s.billing.due_days), actor_id=actor_id,
-                         lines=[{"charge_type_id": ct.id, "description": description, "quantity": 1, "rate": amount,
-                                 "tax_rate": rate, "source_type": source_type, "source_id": source_id}])
+                         lines=[{"charge_type_id": ct.id, "description": ln["description"], "quantity": 1,
+                                 "rate": ln["amount"], "tax_rate": ln["tax_rate"], "source_type": ln["source_type"],
+                                 "source_id": ln["source_id"]} for ln in lines])
     return {"mode": "per_order", "invoice_id": inv.id, "invoice_number": inv.number, "total": inv.total}
 
 
