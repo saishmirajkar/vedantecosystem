@@ -1,0 +1,9 @@
+{
+  "name": "Above Residential",
+  "short_name": "Above",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1f3a5f",
+  "icons": []
+}

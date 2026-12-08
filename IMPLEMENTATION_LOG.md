@@ -147,6 +147,26 @@ Living record of progress. Updated at the end of every phase.
   check between loop iterations.
 * AI: technicians, security and desk roles do not hold `access_ai_command_center` by default (role catalogue), so
   the Command Center is for owners, managers, helpdesk and residents unless a role is edited.
+* Frontend: no UI kit dependency. shadcn-style means small components kept in the repo (`src/components/ui.tsx`,
+  Tailwind 4 classes, native `<dialog>` for modals) instead of Radix, to keep dependencies minimal. Runtime
+  dependencies: React, React Router, TanStack Query, Recharts, qrcode, lucide-react, clsx. TypeScript 7 (strict,
+  `noUncheckedIndexedAccess`).
+* Frontend: the access token lives only in memory; the refresh token is the HttpOnly `above_refresh` cookie, and the
+  app restores a session with `POST /auth/refresh` (sent with `X-Requested-With`). No secrets or provider keys exist
+  in the frontend; the API is reached through `/api` (Vite proxy in dev, nginx in Docker).
+* Frontend: the shell is chosen from `/auth/me` `shells` (owner, manager, resident, technician, gate, desk; vendor
+  roles use the desk shell). Users with several shells, units or projects get switchers; the choice is kept in
+  localStorage. Navigation entries are hidden when the user lacks the permission; the API still enforces every rule.
+* Frontend: totals shown before a purchase (service orders, subscriptions, amenity fees, event RSVPs, fixed-price
+  concierge, quote acceptance) are sent back as `expected_*`, so the server refuses a charge that differs from what
+  the user saw. Order totals mirror the server's rounding (`src/lib/pricing.ts`, unit-tested).
+* Frontend: visitor pass codes and QR tokens are shown once, right after creation (the list endpoint never returns
+  them). The sandbox checkout page (`/pay/mock/:orderId`) completes payments through the same signed webhook path as
+  a real gateway.
+* Reports: `GET /reports/portfolio` (per-project KPIs, totals, 6-month collections trend; needs
+  `view_portfolio_analytics` or `view_reports`, scoped) and `GET /reports/operations` (requests by status, category
+  and day; work orders by status). Values are labelled `calculated`. Occupied units are those with status
+  `owner_occupied` or `tenanted`.
 
 ## Completed
 
@@ -222,13 +242,31 @@ Living record of progress. Updated at the end of every phase.
   idempotent replay, permission re-check, completion message in the conversation), main pipeline and `/ai` routes
   (chat, conversations, agents, drafts, suggestions). The agent registry is synced at first-run setup.
 
+* Step 12 — frontend (`frontend/`): login (password and phone code), six role shells with header badges (DEMO DATA,
+  PAYMENTS SANDBOX), notifications, shell/unit/project switchers, desktop sidebar and mobile bottom navigation.
+  Resident: home (dues, requests, notices, gate approvals), service requests (create with category suggestion,
+  comments, confirm or reopen), community (notices, events/RSVP, polls, amenity availability and booking, visitor
+  passes with QR, incidents), essential services (catalog, slots, orders, subscriptions with skip/pause/resume),
+  household (domestic staff with gate code, reminders, members), concierge (dynamic request forms, quotes), dues
+  (online payment via sandbox link, invoices, payments, ledger). Manager: operations dashboard (Recharts),
+  request triage with SLA and technician suggestions, work orders, community admin, delivery day sheet, concierge
+  queue (quote, start, fulfil), collections (ageing, offline payments), approvals. Owner: portfolio dashboard.
+  Technician jobs (visit code, start, pause, complete). Gate console (verify, walk-in approval, inside now, expected
+  today, entry log). AI Command Center page plus a floating launcher on every shell: conversations, department
+  status, suggestions, cards rendered by label, draft Confirm / Edit / Cancel.
+* Reports module (`backend/app/modules/reports/`) for the owner and manager dashboards.
+
 ## Pending
 
-Steps 12–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
+Step 13 (see Next steps).
 
 ## Known bugs
 
 None open.
+
+Fixed during Step 12:
+* Portfolio report counted occupied units with `status == "occupied"`, a value occupancy never sets; it now counts
+  `owner_occupied` and `tenanted` (test extended).
 
 Fixed during Step 3 testing:
 * Residents without `view_units` could open but not list their own unit — listing now ORs in own units.
@@ -239,6 +277,12 @@ Fixed during Step 3 testing:
 * Marking another user's notification read returned 204 — now 404.
 
 ## Test results
+
+Step 12 (2026-12-08): `cd backend && pytest` → **155 tests: 154 passed, 1 skipped, 0 failed** (reports 2 added). The
+skip is `test_late_resident_cancellation_keeps_fee_but_manager_cancel_refunds`, which skips itself when no same-day
+amenity slot is left inside opening hours at the time the suite runs (evening runs). `ruff` clean.
+Frontend: `npm run build` (tsc strict + vite) clean; `npx vitest run` → **6 passed** (pricing mirror, formatting,
+list helper). The UI has not yet been exercised in a browser against seeded data; that happens with the Step 13 seed.
 
 Steps 10–11 (2026-12-08): `cd backend && pytest` → **153 passed, 0 skipped** (AI 34 added: tool contract, routing
 per pillar, briefing, permission/visibility, scripted draft → confirm → execute, idempotency, edited params, expiry,
@@ -264,9 +308,9 @@ attachments/notifications/privacy 9). `ruff check app tests` clean.
 
 ## Next steps
 
-Step 12: frontend (`frontend/`, React + TypeScript strict + Vite + Tailwind + shadcn-style components, React Router,
-TanStack Query, Recharts, QR): login/OTP, role shells (Owner, Manager, Resident, Technician, Gate/Desk) chosen from
-`/auth/me` shells, dashboards per role, pillar pages backed by the APIs built in Steps 4–9, and the AI Command Center
-(chat, cards by label, draft Confirm/Edit/Cancel against `/ai/drafts/{id}/confirm|cancel`, unit selector,
-conversation list, suggestions). Then Step 13: Celery tasks wiring all jobs (including `expire_drafts`), demo seed
-("Demo Residency"), Docker Compose, README, `.env.example`, reports module, final validation.
+Step 13: Celery app and beat schedule wiring every job (draft expiry, late fees, SLA checks, PM generation, AMC
+reminders, visitor expiry and anonymisation, walk-in timeout, scheduled notices, poll closing, event reminders,
+subscription generation, household reminders, concierge SLA and quote expiry); demo seed "Demo Residency"
+(3 towers, ~240 synthetic units, example.com logins for Owner, Manager, Resident, Technician, Gate); Docker Compose
+(postgres, redis, minio, api, worker, beat, nginx serving the built frontend); README; `.env.example`; browser smoke
+test of each shell against the seed; final IMPLEMENTATION_LOG update.
