@@ -98,6 +98,20 @@ Living record of progress. Updated at the end of every phase.
   whose cut-off has not passed; orders inside the cut-off stay. Generation is idempotent (unique subscription +
   occurrence date) and revives orders cancelled by pauses or schedule edits when the date becomes deliverable
   again. `resume` ends open-ended pauses only; planned skips and vacations stay.
+* Household: data belongs to the *current* household of a unit; a previous household's vehicles, staff and documents
+  are not shown to the next occupant. Building staff do not see household data; gate staff can only look up which
+  unit a vehicle registration belongs to (audited).
+* Household: a domestic staff member is matched by phone within the project, so one person can work for several
+  households with a separate recurring gate pass (multi-use, 365 days) per household; households only see a count
+  of other households, never which. Suspend/resume/revoke act on that household's pass; resume draws a new code if
+  the old one was reused meanwhile. Attendance is derived from gate entries.
+* Household: documents are `household` (current household members with `view_household_private`) or `owners`
+  (owner roles only), so a non-resident owner and an occupying tenant never see each other's files. The raw
+  attachment purpose `household_document` is never served by the generic attachments endpoint.
+* Household: free-text names/titles reject long digit runs and PAN-like codes (no government ID numbers stored).
+* Household: appliance service and warranty reminders, pet vaccination and document expiry reminders are created
+  and kept in sync automatically; marking an appliance-service reminder done records the service as done today.
+  The reminder job notifies once per due date, `notify_days_before` ahead.
 * Essential services: vendor/provider staff (StaffProfile with `vendor_id` or `service_provider_id`) fulfil only their
   own provider's orders; in-house desk staff fulfil all orders in their project.
 
@@ -148,9 +162,15 @@ Living record of progress. Updated at the end of every phase.
   days, weekly, fortnightly, monthly, custom), idempotent generation over the horizon, skip/vacation/pause/resume,
   edits and cancellation from the first changeable date.
 
+* Step 8 — household: domestic staff with recurring gate passes, suspend/resume/revoke, schedule edits and
+  attendance; vehicles with normalised unique registrations, parking-slot checks and gate lookup; pets; appliances
+  with service/warranty reminders; reminders with recurrence and a notification job; document vault with
+  household/owner visibility, signed downloads and soft delete; monthly summary, calendar and overview.
+  Gate entries now record the domestic staff member's id.
+
 ## Pending
 
-Steps 8–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
+Steps 9–13 (see `docs/DEVELOPMENT_ROADMAP.md`).
 
 ## Known bugs
 
@@ -166,6 +186,8 @@ Fixed during Step 3 testing:
 
 ## Test results
 
+Step 8 (2026-12-08): `cd backend && pytest` → **113 passed, 0 skipped** (household 10 added). `ruff` clean.
+
 Step 7 (2026-12-08): `cd backend && pytest` → **103 passed, 0 skipped** (essential services 11 added). `ruff` clean.
 
 Step 6 (2026-12-08): `cd backend && pytest` → **92 passed, 0 skipped** (community 21 added). `ruff check` clean.
@@ -179,9 +201,8 @@ attachments/notifications/privacy 9). `ruff check app tests` clean.
 
 ## Next steps
 
-Step 8: Household (`app/modules/household`): profile, vehicles (unique registration per project), pets,
-appliances with warranty/service reminders (job), domestic staff with schedules, gate passes via
-`VisitorPass.domestic_staff_link_id` (recurring pass, attendance from gate entries), suspend/revoke, document vault
-(restricted attachment purpose `household_document`, owner/tenant privacy, never government ID numbers); router +
-tests. Then Step 9 concierge (request types, partners, quotes needing resident acceptance with `expected_fee`,
-fulfilment, billing via `post_charge(source_type="concierge_request")`), then Steps 10–13 as in the roadmap.
+Step 9: Concierge (`app/modules/concierge`): request types (catalog, company or project level), partners, requests
+by residents (`create_concierge_request`), staff acknowledge/quote/start/fulfil/decline (`fulfil_concierge_request`),
+quotes that need resident acceptance with `expected_fee`, billing via `post_charge(source_type="concierge_request")`
+on fulfilment, cancellation and confirmation with rating, privacy (request contents need `view_household_private`
+for other household members); router + tests. Then Steps 10–13 as in the roadmap.

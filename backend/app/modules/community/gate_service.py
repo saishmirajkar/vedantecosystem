@@ -107,6 +107,48 @@ def create_pass(db: Session, ctx: AccessContext, data: VisitorPassIn) -> Visitor
     return p
 
 
+def issue_staff_pass(db: Session, ctx: AccessContext, *, unit: Unit, link_id: uuid.UUID, name: str,
+                     phone: str | None, days: int = 365) -> VisitorPass:
+    """Recurring, multi-use pass for a domestic staff member linked to a household."""
+    s = project_settings(db, unit.project_id)
+    now = utcnow()
+    for _ in range(10):
+        p = VisitorPass(project_id=unit.project_id, tower_id=unit.tower_id, unit_id=unit.id, created_by=ctx.user_id,
+                        pass_type="domestic_staff", guest_name=name, guest_phone=phone, guest_count=1,
+                        valid_from=now, valid_until=now + timedelta(days=days), single_use=False, max_uses=None,
+                        code=random_numeric_code(s.community.gate_code_digits), token=new_opaque_token(24),
+                        status="active", domestic_staff_link_id=link_id)
+        try:
+            with db.begin_nested():
+                db.add(p)
+                db.flush()
+            return p
+        except IntegrityError:
+            continue
+    raise ValidationFailed("Could not allocate a gate code; try again")
+
+
+def set_pass_status(db: Session, pass_id: uuid.UUID | None, status: str) -> None:
+    """Suspend/reactivate/revoke a recurring pass. Reactivation draws a new code if the old one was reused."""
+    p = db.get(VisitorPass, pass_id) if pass_id else None
+    if p is None:
+        return
+    if status != "active":
+        p.status = status
+        db.flush()
+        return
+    digits = project_settings(db, p.project_id).community.gate_code_digits
+    for _ in range(10):
+        try:
+            with db.begin_nested():
+                p.status = "active"
+                db.flush()
+            return
+        except IntegrityError:
+            p.code = random_numeric_code(digits)
+    raise ValidationFailed("Could not allocate a gate code; try again")
+
+
 def pass_out(db: Session, ctx: AccessContext, p: VisitorPass, *, reveal_secret: bool = False) -> dict[str, Any]:
     o = VisitorPassOut.model_validate(p)
     o.unit_number = _unit_number(db, p.unit_id)
@@ -215,7 +257,7 @@ def log_entry(db: Session, ctx: AccessContext, data: GateEntryIn) -> GateEntry:
                       visitor_name=p.guest_name, visitor_phone=p.guest_phone,
                       vehicle_number=data.vehicle_number or p.vehicle_number, purpose=data.purpose,
                       approval_status="pre_approved", entered_at=now, expected_exit_at=expected_exit,
-                      logged_by=ctx.user_id, domestic_staff_id=p.domestic_staff_link_id)
+                      logged_by=ctx.user_id, domestic_staff_id=_staff_id_for_link(db, p.domestic_staff_link_id))
         db.add(e)
         db.flush()
         notify(db, unit_residents(db, p.unit_id, "approve_visitor"), title=f"{p.guest_name} has arrived",
@@ -251,6 +293,15 @@ def log_entry(db: Session, ctx: AccessContext, data: GateEntryIn) -> GateEntry:
     audit(db, ctx, "gate.entry_logged", "gate_entry", e.id, project_id=e.project_id,
           changes={"type": e.entry_type, "approval": e.approval_status, "pass": str(e.visitor_pass_id or "")})
     return e
+
+
+def _staff_id_for_link(db: Session, link_id: uuid.UUID | None) -> uuid.UUID | None:
+    if link_id is None:
+        return None
+    from app.modules.household.models import DomesticStaffUnitLink
+
+    return db.execute(select(DomesticStaffUnitLink.staff_id).where(DomesticStaffUnitLink.id == link_id)
+                      ).scalar_one_or_none()
 
 
 def _entry(db: Session, entry_id: uuid.UUID) -> GateEntry:
