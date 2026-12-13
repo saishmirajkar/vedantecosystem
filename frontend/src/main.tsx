@@ -5,6 +5,13 @@ import { BrowserRouter } from "react-router-dom";
 import { ApiError } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
 import App from "./App";
+import "@fontsource/hanken-grotesk/400.css";
+import "@fontsource/hanken-grotesk/500.css";
+import "@fontsource/hanken-grotesk/600.css";
+import "@fontsource/figtree/400.css";
+import "@fontsource/figtree/500.css";
+import "@fontsource/figtree/600.css";
+import "@fontsource/instrument-serif/400.css";
 import "./index.css";
 
 const queryClient = new QueryClient({

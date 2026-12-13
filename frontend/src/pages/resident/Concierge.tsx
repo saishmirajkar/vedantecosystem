@@ -88,7 +88,7 @@ export default function ResidentConcierge() {
       <Feedback error={null} notice={flash} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {(types.rows ?? []).map((t) => (
-          <button key={t.id} onClick={() => setType(t)} className="rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-brand">
+          <button key={t.id} onClick={() => setType(t)} className="rounded-[24px] bg-card p-5 text-left ring-1 ring-transparent transition hover:bg-white hover:ring-black/10 focus-visible:outline-2 focus-visible:outline-ink">
             <p className="font-medium">{t.name}</p>
             <p className="text-xs text-slate-500">{t.pricing_model === "fixed" && t.price_estimate ? money(t.price_estimate) : humanize(t.pricing_model)}
               {" · "}within {Math.round(t.sla_minutes / 60)}h</p>

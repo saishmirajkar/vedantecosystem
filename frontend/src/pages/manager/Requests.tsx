@@ -55,7 +55,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
           )}
         </Card>
         <div className="space-y-2">{d.comments.map((c) => (
-          <div key={String(c.id)} className={`rounded p-2 text-sm ${c.is_internal ? "bg-amber-50" : "bg-slate-50"}`}>
+          <div key={String(c.id)} className={`rounded-[14px] p-3 text-sm ${c.is_internal ? "bg-amber-50" : "bg-white"}`}>
             <p className="text-xs text-slate-500">{String(c.author_name ?? "")} · {dateTime(String(c.created_at))}{c.is_internal ? " · internal" : ""}</p>
             <p>{String(c.body)}</p></div>))}</div>
         <Field label="Note / comment"><Textarea value={note} onChange={(e) => setNote(e.target.value)} /></Field>

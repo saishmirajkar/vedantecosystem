@@ -292,6 +292,20 @@ Living record of progress. Updated at the end of every phase.
   The design's background videos and images from a third-party CDN are not used: the host is unreachable here and
   hotlinking would send residents' IP addresses to a third party. `VideoBed` accepts self-hosted clips instead.
   Motion respects `prefers-reduced-motion`; figures keep an sr-only full value.
+* Site-wide theme (2026-12-13): every page now uses the signal theme, not only the dashboards.
+  `index.css` re-points the colour tokens (warm neutrals for `slate-*`, ink for `brand`, softened status colours,
+  `canvas` / `card` / `cell` / `ink` / `acid` utilities), sets Figtree as the body font and Hanken Grotesk for
+  headings; fonts are imported once in `main.tsx`. The shared kit (`components/ui/index.tsx`) was restyled with the
+  same props: pill buttons and tabs, soft rounded cards, inputs with an acid focus ring, large page titles, serif
+  figures in `Stat`, lighter tables and dialogs. It now merges classes with `cn()` (tailwind-merge), so a page's
+  width or colour override wins over the kit default (the request search box was full width because of this).
+  The app frame (header, pill side menu, floating phone tab bar), sign-in page (gradient panel + form), AI launcher,
+  chat, Command Center, AI cards and charts follow the theme; gate and visitor codes use serif figures.
+  Theme values live in `components/ui/signal-theme.ts`, so sign-in does not load the board's animation code
+  (main chunk 379 kB, was 343 kB before the theme; the rest is tailwind-merge).
+  Fixes found on the way: the floating assistant button covered the Send button on the Command Center page (it is
+  now hidden there); the concierge queue showed raw browser dates instead of the shared format; on phones the
+  header badges fold into the subtitle line and table identifiers no longer break across lines.
 
 ## Pending
 
@@ -331,6 +345,11 @@ Fixed during Step 3 testing:
 * Marking another user's notification read returned 204 — now 404.
 
 ## Test results
+
+Site-wide theme (2026-12-13): `tsc -b` clean, `npm run build` clean, `npx vitest run` → **11 passed**. Browser pass:
+every page for six roles at desktop width plus sign-in and resident/manager pages on a phone viewport, no page
+errors; end-to-end flows (request, visitor pass, service order, sandbox payment, gate verify, single-use refusal)
+all pass.
 
 UI refresh (2026-12-13):
 * Frontend: `tsc -b` clean, `npm run build` clean, `npx vitest run` → **11 passed** (compact money and percent

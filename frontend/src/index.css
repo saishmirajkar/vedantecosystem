@@ -1,14 +1,77 @@
 @import "tailwindcss";
 
+/* Signal theme, used by every page: a soft light ground, warm neutrals, ink for emphasis and one
+   acid accent. The neutral and status scales are re-pointed here, so pages that use `slate-*`,
+   `red-*`, `emerald-*`, `amber-*`, `sky-*` or `violet-*` pick the theme up without per-page edits. */
 @theme {
-  --color-brand: #1f3a5f;
-  --color-brand-dark: #142842;
-  --color-accent: #c9a227;
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* Signal board: titles, labels and the large figures (self-hosted via @fontsource). */
+  --color-canvas: #eceeea;
+  --color-card: #f6f6f2;
+  --color-cell: #fafaf7;
+  --color-ink: #171715;
+  --color-soft: #63615b;
+  --color-muted: #8f8d86;
+  --color-acid: #c3dd1f;
+  --color-rust: #b4532a;
+
+  --color-brand: #171715;
+  --color-brand-dark: #33322e;
+  --color-accent: #c3dd1f;
+
+  /* Warm neutrals in place of the cool slate scale. 500 and darker keep at least 4.5:1 on cards. */
+  --color-slate-50: #fafaf7;
+  --color-slate-100: #f0f0eb;
+  --color-slate-200: #e3e3dd;
+  --color-slate-300: #d2d1ca;
+  --color-slate-400: #9a988f;
+  --color-slate-500: #6b6963;
+  --color-slate-600: #57554f;
+  --color-slate-700: #44433e;
+  --color-slate-800: #2c2b28;
+  --color-slate-900: #171715;
+  --color-slate-950: #0d0d0c;
+
+  /* Status colours, softened towards the board's palette (rust, olive, amber, mist, mauve). */
+  --color-red-50: #f8e9e1;
+  --color-red-200: #ecc4b0;
+  --color-red-500: #cf6a3e;
+  --color-red-600: #b4532a;
+  --color-red-700: #974421;
+  --color-emerald-50: #eff3dc;
+  --color-emerald-200: #d5df9f;
+  --color-emerald-600: #5d6c12;
+  --color-emerald-700: #4f5c0f;
+  --color-emerald-800: #3f490c;
+  --color-amber-50: #f8eedf;
+  --color-amber-200: #ecd0a6;
+  --color-amber-600: #a9661f;
+  --color-amber-700: #8e5419;
+  --color-amber-800: #744414;
+  --color-sky-50: #e7edf1;
+  --color-sky-200: #c3d1dc;
+  --color-sky-700: #3e5a70;
+  --color-violet-50: #efe9f2;
+  --color-violet-200: #d6c8de;
+  --color-violet-700: #634a78;
+
+  --font-sans: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Titles, labels and the large figures (self-hosted via @fontsource, imported in main.tsx). */
   --font-display: "Hanken Grotesk", Arial, sans-serif;
   --font-label: "Figtree", Arial, sans-serif;
   --font-figure: "Instrument Serif", Georgia, "Times New Roman", serif;
 }
 
 html, body, #root { height: 100%; }
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
+
+::selection { background: color-mix(in srgb, var(--color-acid) 55%, transparent); }
+
+:focus-visible { outline-color: var(--color-ink); }
+
+input[type="checkbox"], input[type="radio"] { accent-color: var(--color-ink); width: 16px; height: 16px; }

@@ -1,5 +1,7 @@
-/** Small design system (shadcn-style: plain components in the repo, Tailwind classes, no UI kit). */
-import clsx from "clsx";
+/** Small design system (shadcn-style: plain components in the repo, Tailwind classes, no UI kit).
+ *  Styled in the signal theme (see index.css): soft cards on a light ground, pill controls, ink for
+ *  emphasis, Instrument Serif for headline figures. */
+import { cn as clsx } from "@/lib/utils";
 import { Loader2, X } from "lucide-react";
 import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
   type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
@@ -14,12 +16,12 @@ export function Button({ variant = "primary", size = "md", loading, className, c
       {...rest}
       disabled={rest.disabled || loading}
       className={clsx(
-        "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition disabled:opacity-50",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
-        size === "sm" ? "px-2.5 py-1.5 text-sm" : "px-4 py-2 text-sm",
-        variant === "primary" && "bg-brand text-white hover:bg-brand-dark",
-        variant === "secondary" && "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50",
-        variant === "ghost" && "text-slate-700 hover:bg-slate-100",
+        "inline-flex items-center justify-center gap-2 rounded-full font-label font-medium transition-colors",
+        "disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+        size === "sm" ? "px-3.5 py-1.5 text-[13px]" : "px-5 py-2.5 text-[14px]",
+        variant === "primary" && "bg-ink text-white hover:bg-brand-dark",
+        variant === "secondary" && "bg-white text-ink ring-1 ring-black/10 ring-inset hover:bg-cell",
+        variant === "ghost" && "text-slate-700 hover:bg-black/5",
         variant === "danger" && "bg-red-600 text-white hover:bg-red-700",
         className,
       )}
@@ -33,14 +35,14 @@ export function Button({ variant = "primary", size = "md", loading, className, c
 export function Card({ title, actions, children, className }:
   { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={clsx("rounded-xl border border-slate-200 bg-white shadow-sm", className)}>
+    <section className={clsx("min-w-0 rounded-[24px] bg-card md:rounded-[28px]", className)}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-          <h2 className="text-sm font-semibold text-slate-800">{title}</h2>
-          <div className="flex gap-2">{actions}</div>
+        <header className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
+          <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-ink">{title}</h2>
+          <div className="flex flex-wrap gap-2">{actions}</div>
         </header>
       )}
-      <div className="p-4">{children}</div>
+      <div className="p-5">{children}</div>
     </section>
   );
 }
@@ -51,11 +53,11 @@ const TONES: Record<string, string> = {
   red: "bg-red-50 text-red-700 ring-red-200",
   blue: "bg-sky-50 text-sky-700 ring-sky-200",
   violet: "bg-violet-50 text-violet-700 ring-violet-200",
-  slate: "bg-slate-100 text-slate-700 ring-slate-200",
+  slate: "bg-black/[.05] text-slate-700 ring-black/5",
 };
 
 export function Badge({ tone = "slate", children }: { tone?: keyof typeof TONES | string; children: ReactNode }) {
-  return <span className={clsx("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1",
+  return <span className={clsx("inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 font-label text-[12px] font-medium ring-1 ring-inset",
     TONES[tone] ?? TONES.slate)}>{children}</span>;
 }
 
@@ -85,15 +87,15 @@ export function AiLabel({ label }: { label: string }) {
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block text-sm">
-      <span className="mb-1 block font-medium text-slate-700">{label}</span>
+      <span className="mb-1.5 block font-label text-[13px] font-medium text-slate-700">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
     </label>
   );
 }
 
-const inputCls = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-brand " +
-  "focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:bg-slate-50";
+const inputCls = "w-full rounded-[14px] border border-black/10 bg-cell px-3.5 py-2.5 text-sm text-ink placeholder:text-slate-400 " +
+  "focus:border-ink focus:outline-none focus:ring-2 focus:ring-acid/60 disabled:bg-slate-100 disabled:text-slate-500";
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={clsx(inputCls, props.className)} />;
@@ -128,15 +130,15 @@ export function Empty({ children }: { children: ReactNode }) {
 export function ErrorNote({ error }: { error: unknown }) {
   if (!error) return null;
   const msg = error instanceof Error ? error.message : String(error);
-  return <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</p>;
+  return <p role="alert" className="rounded-[14px] bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{msg}</p>;
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
-        {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-1">
+      <div className="min-w-0">
+        <h1 className="font-display text-[30px] font-medium leading-[1] tracking-[-0.045em] text-ink sm:text-[38px]">{title}</h1>
+        {subtitle && <p className="mt-3 max-w-[60ch] text-[14px] leading-[1.55] text-soft">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -146,11 +148,13 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 export function Stat({ label, value, tone, hint }: { label: string; value: ReactNode; tone?: "red" | "green" | "amber";
   hint?: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <p className={clsx("mt-1 text-2xl font-semibold", tone === "red" && "text-red-600",
-        tone === "green" && "text-emerald-600", tone === "amber" && "text-amber-600")}>{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
+    <div className="flex min-w-0 flex-col justify-between gap-5 rounded-[24px] bg-cell p-4 md:rounded-[28px] md:p-5">
+      <p className="text-[13px] text-slate-500">{label}</p>
+      <div>
+        <p className={clsx("font-figure text-[40px] leading-[0.9] tracking-[-0.01em] [overflow-wrap:anywhere]",
+          tone === "red" && "text-red-600", tone === "green" && "text-emerald-700", tone === "amber" && "text-amber-700")}>{value}</p>
+        {hint && <p className="mt-2 text-[12px] text-slate-500">{hint}</p>}
+      </div>
     </div>
   );
 }
@@ -167,19 +171,19 @@ export function DataTable<T extends Record<string, unknown>>({ rows, columns, em
   if (!rows) return <Spinner />;
   if (rows.length === 0) return <Empty>{empty}</Empty>;
   return (
-    <div className="-mx-4 overflow-x-auto">
+    <div className="-mx-5 overflow-x-auto">
       <table className="min-w-full text-sm">
         <thead>
-          <tr className="border-b border-slate-100 text-left text-xs uppercase tracking-wide text-slate-500">
-            {columns.map((c) => <th key={c.key} className="px-4 py-2 font-medium">{c.label}</th>)}
+          <tr className="border-b border-black/[.07] text-left text-[11px] uppercase tracking-[0.08em] text-slate-500">
+            {columns.map((c) => <th key={c.key} className="px-3.5 py-2.5 font-semibold first:pl-5 last:pr-5">{c.label}</th>)}
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={String(r.id ?? i)} onClick={onRow ? () => onRow(r) : undefined}
-              className={clsx("border-b border-slate-50 last:border-0", onRow && "cursor-pointer hover:bg-slate-50")}>
-              {columns.map((c) => (
-                <td key={c.key} className={clsx("px-4 py-2 align-top", c.className)}>
+              className={clsx("border-b border-black/[.05] last:border-0", onRow && "cursor-pointer hover:bg-white/70")}>
+              {columns.map((c, ci) => (
+                <td key={c.key} className={clsx("px-3.5 py-3 align-top first:pl-5 last:pr-5", ci === 0 && "whitespace-nowrap", c.className)}>
                   {c.render ? c.render(r) : c.key === "status" ? <StatusBadge status={r[c.key] as string} /> :
                     cell(c.key, r[c.key])}
                 </td>
@@ -203,13 +207,14 @@ export function Modal({ open, onClose, title, children, footer }:
   }, [open]);
   return (
     <dialog ref={ref} onClose={onClose} onCancel={onClose}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40">
-      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-        <h2 className="font-semibold">{title}</h2>
-        <button aria-label="Close" onClick={onClose} className="rounded p-1 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-[28px] bg-card p-0 text-ink shadow-2xl backdrop:bg-ink/35 backdrop:backdrop-blur-[2px]">
+      <div className="flex items-center justify-between gap-3 px-6 pb-2 pt-5">
+        <h2 className="font-display text-[20px] font-semibold tracking-[-0.03em]">{title}</h2>
+        <button aria-label="Close" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/80 hover:bg-white">
+          <X className="h-4 w-4" /></button>
       </div>
-      <div className="max-h-[70vh] space-y-3 overflow-y-auto p-4">{children}</div>
-      {footer && <div className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3">{footer}</div>}
+      <div className="max-h-[70vh] space-y-3 overflow-y-auto px-6 py-3">{children}</div>
+      {footer && <div className="flex flex-wrap justify-end gap-2 px-6 pb-5 pt-2">{footer}</div>}
     </dialog>
   );
 }
@@ -217,11 +222,11 @@ export function Modal({ open, onClose, title, children, footer }:
 export function Tabs<T extends string>({ tabs, value, onChange }:
   { tabs: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200">
+    <div role="tablist" className="mb-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-[14px] bg-card p-1 ring-1 ring-black/5">
       {tabs.map((t) => (
-        <button key={t.value} role="tab" aria-selected={value === t.value} onClick={() => onChange(t.value)}
-          className={clsx("whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium",
-            value === t.value ? "border-brand text-brand" : "border-transparent text-slate-500 hover:text-slate-800")}>
+        <button key={t.value} type="button" role="tab" aria-selected={value === t.value} onClick={() => onChange(t.value)}
+          className={clsx("shrink-0 whitespace-nowrap rounded-[10px] px-4 py-2 font-label text-[13px] font-medium transition-colors",
+            value === t.value ? "bg-ink text-white" : "text-soft hover:text-ink")}>
           {t.label}
         </button>
       ))}

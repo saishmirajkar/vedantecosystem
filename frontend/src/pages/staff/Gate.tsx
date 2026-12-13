@@ -33,14 +33,14 @@ export default function Gate() {
             })}>Verify</Button>
           </div>
           {result && (result.valid ? (
-            <div className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm">
+            <div className="mt-3 rounded-[18px] bg-emerald-50 p-4 text-sm">
               <p className="font-semibold text-emerald-800">Valid · {String(result.pass?.guest_name)} → Unit {String(result.pass?.unit_number)}</p>
               <p>{humanize(String(result.pass?.pass_type))} · {String(result.pass?.guest_count)} guest(s)</p>
               <Button size="sm" className="mt-2" onClick={() => act.run(async () => {
                 await post("/gate/entries", { project_id: pid, ...(code.length > 12 ? { token: code } : { code }) }); setCode(""); setResult(null);
               }, "Entry logged")}>Allow entry</Button>
             </div>
-          ) : <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">Not valid: {result.reason}</p>)}
+          ) : <p className="mt-3 rounded-[18px] bg-red-50 p-4 text-sm text-red-700">Not valid: {result.reason}</p>)}
         </Card>
         <Card title="Walk-in / delivery">
           <div className="space-y-2">

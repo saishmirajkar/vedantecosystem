@@ -32,12 +32,12 @@ export default function CommandCenter() {
               {(convs.data ?? []).map((c) => (
                 <li key={c.id} className="group flex items-center gap-1">
                   <button onClick={() => setActive(c.id)}
-                    className={`min-w-0 flex-1 rounded px-2 py-1.5 text-left text-sm ${active === c.id ? "bg-slate-100 font-medium" : "hover:bg-slate-50"}`}>
+                    className={`min-w-0 flex-1 rounded-[14px] px-3 py-2 text-left text-sm ${active === c.id ? "bg-white font-medium" : "hover:bg-white/60"}`}>
                     <span className="block truncate">{c.title}</span>
                     <span className="block text-xs text-slate-500">{dateTime(c.updated_at)}</span>
                   </button>
                   <button aria-label={`Archive ${c.title}`} onClick={() => archive.mutate(c.id)}
-                    className="rounded p-1 text-slate-400 opacity-0 hover:text-red-600 group-hover:opacity-100 focus:opacity-100">
+                    className="rounded-full p-1.5 text-slate-400 opacity-0 hover:text-red-600 group-hover:opacity-100 focus:opacity-100">
                     <Trash2 className="h-4 w-4" /></button>
                 </li>
               ))}
@@ -59,7 +59,7 @@ export default function CommandCenter() {
             {agents.data && <p className="mt-3 text-xs text-slate-500">Provider: {humanize(agents.data.provider)}</p>}
           </Card>
         </aside>
-        <div className="h-[calc(100vh-12rem)] min-h-[28rem] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="h-[calc(100vh-13rem)] min-h-[28rem] overflow-hidden rounded-[28px] bg-card">
           <ChatPanel key={active ?? "new"} conversationId={active} onConversation={setActive} />
         </div>
       </div>

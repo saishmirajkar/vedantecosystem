@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Bell, LogOut } from "lucide-react";
 import { useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { get, post, type Page } from "@/lib/api";
 import { useAuth, type Shell as ShellKey } from "@/lib/auth";
 import { dateTime } from "@/lib/format";
@@ -24,14 +24,14 @@ function Notifications() {
   return (
     <>
       <button onClick={() => setOpen(true)} aria-label={`Notifications, ${unread} unread`}
-        className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100">
-        <Bell className="h-5 w-5" />
-        {unread > 0 && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-red-500" />}
+        className="relative grid h-10 w-10 place-items-center rounded-full bg-card text-soft hover:bg-white">
+        <Bell className="h-[18px] w-[18px]" strokeWidth={1.75} />
+        {unread > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-acid ring-2 ring-card" />}
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="Notifications"
-        footer={unread > 0 ? <button className="text-sm text-brand" onClick={() => readAll.mutate()}>Mark all read</button> : undefined}>
+        footer={unread > 0 ? <button className="text-sm font-medium text-ink underline underline-offset-4" onClick={() => readAll.mutate()}>Mark all read</button> : undefined}>
         {(q.data?.items ?? []).length === 0 && <p className="text-sm text-slate-500">You're all caught up.</p>}
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-black/[.06]">
           {(q.data?.items ?? []).map((n) => (
             <li key={n.id} className="py-2">
               <p className={clsx("text-sm", !n.read_at && "font-semibold")}>{n.title}</p>
@@ -49,7 +49,7 @@ function Selectors() {
   const { me, shell, setShell, unitId, setUnitId, projectId, setProjectId } = useAuth();
   const navigate = useNavigate();
   if (!me) return null;
-  const sel = "rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm";
+  const sel = "h-10 rounded-full border-0 bg-card px-3.5 text-[13px] font-medium text-ink focus:outline-none focus:ring-2 focus:ring-acid/60";
   return (
     <div className="flex flex-wrap items-center gap-2">
       {me.shells.length > 1 && (
@@ -76,62 +76,73 @@ function Selectors() {
 export default function ShellLayout({ shell }: { shell: ShellKey }) {
   const { me, meta, can, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const items = NAV[shell].filter((i) => !i.perm || can(i.perm));
   const mobileItems = items.slice(0, 5);
   const aiPath = items.find((i) => i.to.endsWith("/ai"))?.to;
   const unit = me?.units[0];
   return (
-    <div className="flex min-h-full flex-col bg-slate-50">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-2">
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white">
+    <div className="flex min-h-full flex-col bg-canvas text-ink">
+      <header className="sticky top-0 z-20 bg-canvas/85 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[88rem] flex-wrap items-center gap-3 px-4 py-3 md:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-ink font-label text-[14px] font-semibold text-white">
               {(meta?.company?.name ?? "A").slice(0, 1)}</span>
-            <div className="leading-tight">
-              <p className="text-sm font-semibold">{meta?.company?.name ?? "Residential platform"}</p>
-              <p className="text-xs text-slate-500">{SHELL_LABEL[shell]}{shell === "resident" && unit ? ` · ${unit.project_name}` : ""}</p>
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-[14px] font-semibold">{meta?.company?.name ?? "Residential platform"}</p>
+              <p className="truncate text-[12px] text-slate-500">{SHELL_LABEL[shell]}{shell === "resident" && unit ? ` · ${unit.project_name}` : ""}
+                {/* Phones: the badges below are hidden, so the notice moves into this line. */}
+                {meta?.demo_mode && <span className="font-medium text-amber-700 sm:hidden"> · Demo data</span>}</p>
             </div>
           </div>
-          {meta?.demo_mode && <Badge tone="amber">DEMO DATA</Badge>}
-          {meta?.payment_sandbox && (shell === "resident" || shell === "manager") && <Badge tone="violet">PAYMENTS SANDBOX</Badge>}
+          <div className="hidden flex-wrap gap-1.5 sm:flex">
+            {meta?.demo_mode && <Badge tone="amber">Demo data</Badge>}
+            {meta?.payment_sandbox && (shell === "resident" || shell === "manager") && <Badge tone="violet">Payments sandbox</Badge>}
+          </div>
           <div className="ml-auto flex items-center gap-2">
             <Selectors />
             <Notifications />
-            <span className="hidden text-sm text-slate-600 sm:inline">{me?.full_name}</span>
-            <button aria-label="Sign out" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
-              onClick={async () => { await logout(); navigate("/login"); }}><LogOut className="h-5 w-5" /></button>
+            <span className="hidden items-center gap-2 rounded-full bg-card py-1 pl-1 pr-3.5 text-[13px] font-medium sm:flex">
+              <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-white text-[12px] font-semibold text-soft">
+                {(me?.full_name ?? "?").slice(0, 1)}</span>
+              {me?.full_name}
+            </span>
+            <button aria-label="Sign out" title="Sign out" className="grid h-10 w-10 place-items-center rounded-full bg-card text-soft hover:bg-white"
+              onClick={async () => { await logout(); navigate("/login"); }}><LogOut className="h-[18px] w-[18px]" strokeWidth={1.75} /></button>
           </div>
         </div>
       </header>
-      <div className="mx-auto flex w-full max-w-7xl flex-1">
-        <nav aria-label="Main" className="hidden w-56 shrink-0 border-r border-slate-200 bg-white p-3 md:block">
-          <ul className="space-y-1">
+      <div className="mx-auto flex w-full max-w-[88rem] flex-1 gap-2 md:px-2">
+        <nav aria-label="Main" className="hidden w-60 shrink-0 p-3 pt-4 md:block">
+          <ul className="sticky top-20 space-y-1">
             {items.map((i) => (
               <li key={i.to}>
                 <NavLink end={i.to === SHELL_HOME[shell]} to={i.to} className={({ isActive }) => clsx(
-                  "flex items-center gap-2 rounded-lg px-3 py-2 text-sm",
-                  isActive ? "bg-brand/10 font-medium text-brand" : "text-slate-700 hover:bg-slate-100")}>
-                  <i.icon className="h-4 w-4" aria-hidden /> {i.label}
+                  "flex items-center gap-3 rounded-full px-4 py-2.5 text-[14px] transition-colors",
+                  isActive ? "bg-ink font-medium text-white" : "text-slate-600 hover:bg-card hover:text-ink")}>
+                  <i.icon className="h-[17px] w-[17px]" strokeWidth={1.75} aria-hidden /> {i.label}
                 </NavLink>
               </li>
             ))}
           </ul>
         </nav>
-        <main className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-6"><Outlet /></main>
+        <main className="min-w-0 flex-1 px-4 pb-28 pt-3 md:px-5 md:pb-10 md:pt-4"><Outlet /></main>
       </div>
-      <nav aria-label="Main mobile" className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white md:hidden">
+      <nav aria-label="Main mobile" className="fixed inset-x-3 bottom-3 z-20 rounded-[22px] bg-ink/95 p-1.5 shadow-xl backdrop-blur md:hidden">
         <ul className="flex">
           {mobileItems.map((i) => (
-            <li key={i.to} className="flex-1">
+            <li key={i.to} className="min-w-0 flex-1">
               <NavLink end={i.to === SHELL_HOME[shell]} to={i.to} className={({ isActive }) => clsx(
-                "flex flex-col items-center gap-0.5 py-2 text-[11px]", isActive ? "text-brand" : "text-slate-500")}>
-                <i.icon className="h-5 w-5" aria-hidden /> {i.label}
+                "flex flex-col items-center gap-0.5 rounded-[16px] py-2 text-[11px]",
+                isActive ? "bg-white/15 text-white" : "text-white/65")}>
+                <i.icon className="h-5 w-5" strokeWidth={1.75} aria-hidden /> <span className="max-w-full truncate px-1">{i.label}</span>
               </NavLink>
             </li>
           ))}
         </ul>
       </nav>
-      {aiPath && <AiLauncher fullPath={aiPath} />}
+      {/* Not on the Command Center itself: the page is the assistant, and the button would cover its Send. */}
+      {aiPath && pathname !== aiPath && <AiLauncher fullPath={aiPath} />}
     </div>
   );
 }

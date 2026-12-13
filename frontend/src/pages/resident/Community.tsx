@@ -115,7 +115,7 @@ function Amenities({ projectId, unitId }: { projectId: string; unitId: string })
       <Feedback error={act.error} notice={act.notice} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {(amenities.rows ?? []).map((a) => (
-          <button key={String(a.id)} onClick={() => setSel(a)} className="rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-brand">
+          <button key={String(a.id)} onClick={() => setSel(a)} className="rounded-[24px] bg-card p-5 text-left ring-1 ring-transparent transition hover:bg-white hover:ring-black/10 focus-visible:outline-2 focus-visible:outline-ink">
             <p className="font-medium">{String(a.name)}</p>
             <p className="text-sm text-slate-500">{String(a.open_time).slice(0, 5)}–{String(a.close_time).slice(0, 5)} · {Number(a.fee) ? `${money(String(a.fee))}/slot` : "Free"}</p>
             {a.requires_approval ? <Badge tone="violet">Needs approval</Badge> : null}
@@ -186,7 +186,7 @@ function Visitors({ unitId }: { unitId: string }) {
           <p className="text-sm">Share the code or QR with <strong>{String(created.guest_name)}</strong>. It is shown only now.</p>
           <div className="flex flex-col items-center gap-3 py-2">
             {created.token ? <Qr value={String(created.token)} /> : null}
-            <p className="font-mono text-3xl tracking-widest">{String(created.code ?? "")}</p>
+            <p className="font-figure text-[52px] leading-none tracking-[0.12em]">{String(created.code ?? "")}</p>
             <p className="text-xs text-slate-500">Valid {dateTime(String(created.valid_from))} – {dateTime(String(created.valid_until))}</p>
           </div>
         </Modal>

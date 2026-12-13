@@ -11,19 +11,22 @@ export function AiLauncher({ fullPath }: { fullPath: string }) {
     <>
       {!open && (
         <button onClick={() => setOpen(true)} aria-label="Open AI assistant"
-          className="fixed bottom-20 right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-brand text-white shadow-lg hover:bg-brand-dark md:bottom-6">
-          <Bot className="h-6 w-6" />
+          className="fixed bottom-24 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-ink text-white shadow-xl ring-4 ring-canvas hover:bg-brand-dark md:bottom-6 md:right-6">
+          <Bot className="h-6 w-6" strokeWidth={1.75} />
+          <span aria-hidden className="absolute right-3 top-3 h-2 w-2 rounded-full bg-acid" />
         </button>
       )}
       {open && (
         <div role="dialog" aria-label="AI assistant"
-          className="fixed inset-x-0 bottom-0 z-40 flex h-[80vh] flex-col rounded-t-2xl border border-slate-200 bg-white shadow-2xl md:inset-x-auto md:bottom-6 md:right-6 md:h-[36rem] md:w-[26rem] md:rounded-2xl">
-          <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2">
-            <span className="flex items-center gap-2 text-sm font-semibold"><Bot className="h-4 w-4 text-brand" /> AI assistant</span>
+          className="fixed inset-x-0 bottom-0 z-40 flex h-[80vh] flex-col overflow-hidden rounded-t-[28px] bg-card shadow-2xl ring-1 ring-black/5 md:inset-x-auto md:bottom-6 md:right-6 md:h-[38rem] md:w-[27rem] md:rounded-[28px]">
+          <div className="flex items-center justify-between px-4 py-3">
+            <span className="flex items-center gap-2.5 font-display text-[15px] font-semibold tracking-[-0.02em]">
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-ink text-white"><Bot className="h-4 w-4" strokeWidth={1.75} /></span>
+              AI assistant</span>
             <div className="flex gap-1">
               <Link to={fullPath} onClick={() => setOpen(false)} aria-label="Open full Command Center"
-                className="rounded p-1 hover:bg-slate-100"><Maximize2 className="h-4 w-4" /></Link>
-              <button onClick={() => setOpen(false)} aria-label="Close" className="rounded p-1 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+                className="grid h-9 w-9 place-items-center rounded-full bg-white/80 hover:bg-white"><Maximize2 className="h-4 w-4" /></Link>
+              <button onClick={() => setOpen(false)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full bg-white/80 hover:bg-white"><X className="h-4 w-4" /></button>
             </div>
           </div>
           <div className="min-h-0 flex-1"><ChatPanel compact conversationId={conv} onConversation={setConv} /></div>

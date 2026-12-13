@@ -56,7 +56,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
           <p className="text-sm">{String(d.description)}</p>
           <div className="space-y-2">
             {d.comments.map((c) => (
-              <div key={String(c.id)} className="rounded bg-slate-50 p-2 text-sm">
+              <div key={String(c.id)} className="rounded-[14px] bg-white p-3 text-sm">
                 <p className="text-xs text-slate-500">{String(c.author_name ?? "")} · {dateTime(String(c.created_at))}</p>
                 <p>{String(c.body)}</p>
               </div>

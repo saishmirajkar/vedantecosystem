@@ -12,11 +12,11 @@ export default function ManagerDashboard() {
     <div className="space-y-5">
       <OperationsBoard base="/m" />
       <div className="grid gap-4 lg:grid-cols-2">
-        {can("view_tickets") && <Card title="SLA breached requests" actions={<Link className="text-sm text-brand" to="/m/requests">All requests</Link>}>
+        {can("view_tickets") && <Card title="SLA breached requests" actions={<Link className="text-[13px] font-medium underline underline-offset-4 hover:text-soft" to="/m/requests">All requests</Link>}>
           <DataTable rows={breached.rows} empty="No breached requests. 🎉" columns={[{ key: "number", label: "Number" }, { key: "unit_number", label: "Unit" },
             { key: "title", label: "Title" }, { key: "status", label: "Status" }]} />
         </Card>}
-        {can("view_approvals") && <Card title="Pending approvals" actions={<Link className="text-sm text-brand" to="/m/approvals">Review</Link>}>
+        {can("view_approvals") && <Card title="Pending approvals" actions={<Link className="text-[13px] font-medium underline underline-offset-4 hover:text-soft" to="/m/approvals">Review</Link>}>
           <DataTable rows={approvals.rows} empty="Nothing waiting." columns={[{ key: "title", label: "Action" }, { key: "amount", label: "Amount" },
             { key: "requested_by_name", label: "Requested by" }]} />
         </Card>}

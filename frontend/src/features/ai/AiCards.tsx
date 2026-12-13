@@ -8,14 +8,14 @@ import type { Card, DraftCard } from "./types";
 function CardFrame({ title, label, link, children }:
   { title: string; label: string; link?: string | null; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">
-        <span className="text-sm font-medium text-slate-800">{title}</span>
+    <div data-ai-card className="rounded-[20px] bg-cell ring-1 ring-black/5">
+      <div className="flex items-center justify-between gap-2 px-4 pt-3">
+        <span className="font-display text-[14px] font-semibold tracking-[-0.01em] text-ink">{title}</span>
         <AiLabel label={label} />
       </div>
-      <div className="px-3 py-2 text-sm">{children}</div>
-      {link && <div className="border-t border-slate-100 px-3 py-1.5 text-right text-xs">
-        <Link className="text-brand hover:underline" to={link}>Open</Link></div>}
+      <div className="px-4 py-3 text-sm">{children}</div>
+      {link && <div className="px-4 pb-3 text-right text-xs">
+        <Link className="font-medium text-ink underline underline-offset-4 hover:text-soft" to={link}>Open</Link></div>}
     </div>
   );
 }
@@ -89,7 +89,7 @@ export function DraftView({ card, onChange }: { card: DraftCard; onChange?: (nex
         {pending && <span className="text-xs text-slate-500">Expires {dateTime(draft.expires_at)}</span>}
       </div>
       {draft.result && draft.status !== "pending" && (
-        <div className="mt-2 rounded bg-emerald-50 p-2"><Fields fields={draft.result} /></div>
+        <div className="mt-2 rounded-[14px] bg-emerald-50 p-3"><Fields fields={draft.result} /></div>
       )}
       {(err || draft.error) && <div className="mt-2"><ErrorNote error={err ?? draft.error} /></div>}
       {pending && (
@@ -114,9 +114,9 @@ export function AiCard({ card }: { card: Card }) {
         <CardFrame title={card.title} label={card.label} link={card.link}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {Object.entries(card.metrics).map(([k, v]) => (
-              <div key={k} className="rounded bg-slate-50 p-2">
+              <div key={k} className="rounded-[14px] bg-white p-3">
                 <p className="text-xs text-slate-500">{humanize(k)}</p>
-                <p className="font-semibold">{cell(k, v)}</p>
+                <p className="mt-1 font-figure text-[26px] leading-none [overflow-wrap:anywhere]">{cell(k, v)}</p>
               </div>
             ))}
           </div>

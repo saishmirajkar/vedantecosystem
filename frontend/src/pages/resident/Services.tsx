@@ -112,7 +112,7 @@ export default function ResidentServices() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(catalog.rows ?? []).map((i) => (
-              <button key={i.id} onClick={() => setItem(i)} className="rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-brand">
+              <button key={i.id} onClick={() => setItem(i)} className="rounded-[24px] bg-card p-5 text-left ring-1 ring-transparent transition hover:bg-white hover:ring-black/10 focus-visible:outline-2 focus-visible:outline-ink">
                 <p className="font-medium">{i.name}</p>
                 <p className="text-sm text-slate-500">{i.provider_name}</p>
                 <p className="mt-1 text-sm">{money(i.price)} / {i.unit_of_measure}{i.subscribable ? " · subscribable" : ""}</p>

@@ -26,7 +26,7 @@ function Staff({ unitId }: { unitId: string }) {
           <Field label="Phone (optional)"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
           <div className="flex flex-wrap gap-1">{DAYS.map((d, i) => (
             <button key={d} type="button" onClick={() => toggle(i)} aria-pressed={f.working_days.includes(i)}
-              className={`rounded px-2 py-1 text-xs ${f.working_days.includes(i) ? "bg-brand text-white" : "bg-slate-100"}`}>{d}</button>))}</div>
+              className={`rounded-full px-3 py-1.5 text-xs font-medium ${f.working_days.includes(i) ? "bg-ink text-white" : "bg-white ring-1 ring-black/10"}`}>{d}</button>))}</div>
           <div className="grid grid-cols-2 gap-2">
             <Field label="From"><Input type="time" value={f.start_time} onChange={(e) => setF({ ...f, start_time: e.target.value })} /></Field>
             <Field label="Until"><Input type="time" value={f.end_time} onChange={(e) => setF({ ...f, end_time: e.target.value })} /></Field>
@@ -58,7 +58,7 @@ function Staff({ unitId }: { unitId: string }) {
           <p className="text-sm">Give this code to <strong>{String(created.full_name)}</strong> for daily entry at the gate.</p>
           <div className="flex flex-col items-center gap-2 py-2">
             {created.gate_token ? <Qr value={String(created.gate_token)} /> : null}
-            <p className="font-mono text-3xl tracking-widest">{String(created.gate_code ?? "")}</p>
+            <p className="font-figure text-[52px] leading-none tracking-[0.12em]">{String(created.gate_code ?? "")}</p>
           </div>
         </Modal>
       )}

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useGet, useList, type Row } from "@/lib/data";
-import { humanize, money } from "@/lib/format";
+import { dateTime, humanize, money } from "@/lib/format";
 import { useAct } from "@/lib/mutate";
 import { Badge, Button, Card, DataTable, Field, Input, Modal, PageHeader, Select, StatusBadge, Textarea } from "@/components/ui";
 import { Feedback } from "@/components/Feedback";
@@ -62,7 +62,7 @@ export default function ConciergeQueue() {
       <Card>
         <DataTable rows={q.rows} onRow={(r) => setOpen(String(r.id))} empty="Queue is empty."
           columns={[{ key: "number", label: "Number" }, { key: "unit_number", label: "Unit" }, { key: "type", label: "Service", render: (r) => String((r.request_type as Row).name) },
-            { key: "status", label: "Status" }, { key: "due_at", label: "Due", render: (r) => <span className={r.overdue ? "text-red-600" : ""}>{new Date(String(r.due_at)).toLocaleString()}</span> }]} />
+            { key: "status", label: "Status" }, { key: "due_at", label: "Due", render: (r) => <span className={r.overdue ? "text-red-600" : ""}>{dateTime(String(r.due_at))}</span> }]} />
       </Card>
       {open && <Work id={open} onClose={() => setOpen(null)} />}
     </div>

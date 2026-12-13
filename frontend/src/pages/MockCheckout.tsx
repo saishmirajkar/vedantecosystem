@@ -19,14 +19,14 @@ export default function MockCheckout() {
     setDone(p.status);
   });
   return (
-    <div className="mx-auto max-w-md p-6">
+    <div className="mx-auto max-w-md px-4 py-10">
       <Card title={<span>Payment <Badge tone="violet">SANDBOX</Badge></span>}>
         {q.isLoading && <Spinner />}
         {q.error && <Feedback error={(q.error as Error).message} notice={null} />}
         {q.data && (
           <div className="space-y-3">
             <p className="text-sm text-slate-600">{q.data.notice}</p>
-            <p className="text-3xl font-semibold">{money(q.data.amount)}</p>
+            <p className="font-figure text-[56px] leading-none">{money(q.data.amount)}</p>
             <p className="text-sm">{q.data.number} · Unit {q.data.unit_number}</p>
             <StatusBadge status={done ?? q.data.status} />
             {!done && q.data.status === "pending" && (
@@ -36,7 +36,7 @@ export default function MockCheckout() {
               </div>
             )}
             <Feedback error={act.error} notice={null} />
-            <Link to="/r/billing" className="block text-sm text-brand">Back to dues</Link>
+            <Link to="/r/billing" className="block text-sm font-medium underline underline-offset-4">Back to dues</Link>
           </div>
         )}
       </Card>

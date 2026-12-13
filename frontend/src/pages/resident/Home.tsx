@@ -69,7 +69,7 @@ export default function ResidentHome() {
                 </div>
               ))}
             </div>
-            <div className="rounded-lg bg-white/90 text-slate-900 empty:hidden"><Feedback error={act.error} notice={act.notice} /></div>
+            <div className="rounded-[14px] bg-white/90 text-ink empty:hidden"><Feedback error={act.error} notice={act.notice} /></div>
           </SignalCard>
         )}
 

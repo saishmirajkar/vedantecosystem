@@ -18,10 +18,10 @@ function Bubble({ m }: { m: Message }) {
   const mine = m.role === "user";
   return (
     <div className={mine ? "flex justify-end gap-2" : "flex gap-2"}>
-      {!mine && <Bot className="mt-1 h-5 w-5 shrink-0 text-brand" aria-hidden />}
+      {!mine && <span aria-hidden className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ink text-white"><Bot className="h-4 w-4" strokeWidth={1.75} /></span>}
       <div className={mine ? "max-w-[85%]" : "w-full max-w-[95%] space-y-2"}>
-        <div className={mine ? "rounded-2xl rounded-tr-sm bg-brand px-3 py-2 text-sm text-white" :
-          "rounded-2xl rounded-tl-sm bg-slate-100 px-3 py-2 text-sm text-slate-900"}>
+        <div className={mine ? "rounded-[20px] rounded-tr-[6px] bg-ink px-4 py-2.5 text-sm text-white" :
+          "rounded-[20px] rounded-tl-[6px] bg-white px-4 py-2.5 text-sm text-ink"}>
           {mine ? m.content : <RichText text={m.content} />}
         </div>
         {!mine && m.agents.length > 0 && (
@@ -30,7 +30,7 @@ function Bubble({ m }: { m: Message }) {
         )}
         {m.cards.map((c, i) => <AiCard key={`${m.id}-${i}`} card={c} />)}
       </div>
-      {mine && <User className="mt-1 h-5 w-5 shrink-0 text-slate-400" aria-hidden />}
+      {mine && <span aria-hidden className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-slate-500"><User className="h-4 w-4" strokeWidth={1.75} /></span>}
     </div>
   );
 }
@@ -83,13 +83,13 @@ export function ChatPanel({ conversationId, onConversation, compact }:
             <p className="text-sm text-slate-600">Ask about your requests, dues, bookings, deliveries or the building.
               Anything that changes something is prepared as a <strong>draft</strong> for you to confirm.</p>
             {meta?.ai_provider === "offline" && (
-              <p className="rounded bg-amber-50 p-2 text-xs text-amber-800">AI provider is offline: answers come straight
+              <p className="rounded-[14px] bg-amber-50 px-3 py-2 text-xs text-amber-800">AI provider is offline: answers come straight
                 from your records, and actions are not prepared. Use the regular screens to make changes.</p>
             )}
             <div className="flex flex-wrap gap-2">
               {(suggestions.data ?? []).slice(0, compact ? 4 : 8).map((s) => (
                 <button key={s.prompt} onClick={() => submit(s.prompt)}
-                  className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-700 hover:bg-slate-50">
+                  className="rounded-full bg-white px-3.5 py-1.5 text-left text-[12.5px] text-slate-700 ring-1 ring-black/5 hover:text-ink hover:ring-black/15">
                   {s.prompt}</button>
               ))}
             </div>
@@ -100,11 +100,11 @@ export function ChatPanel({ conversationId, onConversation, compact }:
         {send.error && <ErrorNote error={errorMessage(send.error)} />}
         <div ref={endRef} />
       </div>
-      <form className="flex gap-2 border-t border-slate-200 p-3" onSubmit={(e) => { e.preventDefault(); submit(text); }}>
+      <form className="flex gap-2 p-3" onSubmit={(e) => { e.preventDefault(); submit(text); }}>
         <label htmlFor="ai-input" className="sr-only">Message</label>
         <input id="ai-input" value={text} onChange={(e) => setText(e.target.value)} maxLength={4000}
           placeholder="Ask the AI Command Center…" autoComplete="off"
-          className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand focus:outline-none" />
+          className="min-w-0 flex-1 rounded-full border border-black/10 bg-white px-4 py-2.5 text-sm focus:border-ink focus:outline-none focus:ring-2 focus:ring-acid/60" />
         <Button type="submit" aria-label="Send" loading={send.isPending}><Send className="h-4 w-4" /></Button>
       </form>
     </div>
