@@ -278,6 +278,20 @@ Living record of progress. Updated at the end of every phase.
   UX fixes from the browser pass: order modal preselects and requires a slot for visit items; modals confirm success
   with a flash notice; charts no longer render mid-animation; overdue dues say "Overdue since"; assistant messages
   render safe minimal markdown (`RichText`, React nodes only); dates outside the current year show the year.
+* UI refresh — signal board (2026-12-13): the owner Portfolio, manager Dashboard and resident Home now use a
+  "signal board" layout adapted from a supplied design (soft canvas, mesh-gradient cards, grain, pill tabs).
+  The design's dot-matrix numbers are replaced by Instrument Serif figures that rise in, per the request to make
+  the figures feel less like a tech site. Components live in `frontend/src/components/ui/signal-matrix-board.tsx`
+  and are fed only by `/reports/portfolio`, `/reports/operations` and the resident's own lists: nothing on the
+  board is invented. `frontend/src/features/dashboard/OperationsBoard.tsx` serves owner and manager (Overview,
+  Collections, Operations tabs); links appear only where a page exists for that role.
+  Setup changes: `components/ui.tsx` moved to `components/ui/index.tsx` (imports unchanged), shadcn-style
+  `components.json`, `cn()` in `lib/utils.ts`, font tokens `font-display` / `font-label` / `font-figure` in
+  `index.css`. New dependencies: framer-motion, tailwind-merge, @fontsource/{figtree, hanken-grotesk,
+  instrument-serif} (self-hosted fonts; lucide-react and clsx were already present).
+  The design's background videos and images from a third-party CDN are not used: the host is unreachable here and
+  hotlinking would send residents' IP addresses to a third party. `VideoBed` accepts self-hosted clips instead.
+  Motion respects `prefers-reduced-motion`; figures keep an sr-only full value.
 
 ## Pending
 
@@ -285,7 +299,13 @@ Nothing from the build plan. See Next steps for hardening beyond the requested s
 
 ## Known bugs
 
-None open.
+* Resident visitor pass form: the default window is today 10:00–22:00. After 22:00 project time, submitting the
+  defaults is rejected ("valid_until must be in the future") until the resident changes the end time. Minor UX
+  issue, not changed in the UI refresh.
+
+Fixed during the UI refresh:
+* The old dashboards summed `collections_30d.collected` with `+` on values the API returns as strings, which
+  concatenated them when there was more than one project. The board converts with `Number()`.
 
 Fixed during Step 13:
 * `CORS_ORIGINS` given as a comma-separated env value crashed startup (pydantic-settings JSON-decodes list fields
@@ -311,6 +331,13 @@ Fixed during Step 3 testing:
 * Marking another user's notification read returned 204 — now 404.
 
 ## Test results
+
+UI refresh (2026-12-13):
+* Frontend: `tsc -b` clean, `npm run build` clean, `npx vitest run` → **11 passed** (compact money and percent
+  formatting added).
+* Browser pass (throwaway Playwright scripts): every page for six roles renders without page errors; the board in
+  owner (3 tabs), manager and resident shells at desktop and phone widths; the end-to-end flows (request, visitor
+  pass, service order, sandbox payment, gate verify, single-use refusal) all pass.
 
 Step 13 (2026-12-08):
 * `cd backend && pytest` → **163 tests: 162 passed, 1 skipped, 0 failed** (jobs 3, demo seed 2, config 3 added).

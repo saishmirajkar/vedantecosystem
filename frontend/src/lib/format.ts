@@ -17,6 +17,21 @@ export function money(v: string | number | null | undefined): string {
   return new Intl.NumberFormat(current.locale, { style: "currency", currency: current.currency }).format(n);
 }
 
+/** "₹16.02L": short money for large figures; exact amounts stay with `money`. */
+export function moneyCompact(v: string | number | null | undefined): string {
+  if (v === null || v === undefined || v === "") return "—";
+  const n = typeof v === "number" ? v : Number(v);
+  if (Number.isNaN(n)) return String(v);
+  if (Math.abs(n) < 1000) return money(n);
+  return new Intl.NumberFormat(current.locale, { style: "currency", currency: current.currency, notation: "compact",
+    maximumFractionDigits: 2 }).format(n);
+}
+
+/** "84.2" from a percentage (no sign); "—" when unknown. */
+export function pctNumber(v: number | null | undefined, digits = 1): string {
+  return v === null || v === undefined || Number.isNaN(v) ? "—" : v.toFixed(digits);
+}
+
 export function date(v: string | null | undefined): string {
   if (!v) return "—";
   const d = v.length === 10 ? new Date(`${v}T00:00:00`) : new Date(v);

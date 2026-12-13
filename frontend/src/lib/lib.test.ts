@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lineTotal } from "./pricing";
-import { cell, humanize, localDateTime, setLocale } from "./format";
+import { cell, humanize, localDateTime, moneyCompact, pctNumber, setLocale } from "./format";
 import { rowsOf } from "./data";
 
 describe("pricing mirrors the server", () => {
@@ -51,5 +51,17 @@ describe("cell formatting of AI metrics", () => {
     expect(cell("units_overdue", 99)).toBe("99");
     expect(cell("collection_rate", 0.1)).toBe("0.1%");
     expect(cell("overdue", "568239.50")).toContain("5,68,239.50");
+  });
+});
+
+describe("board figures", () => {
+  it("shortens large amounts in lakh and keeps small ones exact", () => {
+    expect(moneyCompact(1602440.29)).toBe("₹16.02L");
+    expect(moneyCompact(999.5)).toBe("₹999.50");
+    expect(moneyCompact(null)).toBe("—");
+  });
+  it("formats percentages without a sign and marks unknowns", () => {
+    expect(pctNumber(84.166)).toBe("84.2");
+    expect(pctNumber(null)).toBe("—");
   });
 });
