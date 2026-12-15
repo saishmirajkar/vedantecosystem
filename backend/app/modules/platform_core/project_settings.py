@@ -38,8 +38,9 @@ class PropertySettings(BaseModel):
     business_end: str = Field("18:00", pattern=HHMM)
     workdays: list[int] = [0, 1, 2, 3, 4, 5]
     holidays: list[str] = []
-    #: escalation after breach: level 1 supervisor (helpdesk), 2 manager, 3 owner; minutes after resolution breach
-    escalation_minutes: list[int] = [0, 240, 1440]
+    #: escalation after breach: level 1 facility managers, level 2 and above the developer owner;
+    #: minutes after resolution breach
+    escalation_minutes: list[int] = [0, 1440]
     meter_anomaly_factor: Decimal = Field(Decimal("3.0"), gt=1)
 
     @field_validator("workdays")

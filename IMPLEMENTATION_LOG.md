@@ -307,6 +307,30 @@ Living record of progress. Updated at the end of every phase.
   now hidden there); the concierge queue showed raw browser dates instead of the shared format; on phones the
   header badges fold into the subtitle line and table identifiers no longer break across lines.
 
+* **Vedant Developers and Builders edition (2026-12-15, branch `vedant-developers`).** `main` keeps the general
+  build; this branch is the same product configured for Vedant Developers and Builders.
+  * Roles: no Helpdesk Executive and no Vendor roles (`RETIRED_ROLES` in `rbac_defaults.py`). Migration `0003`
+    switches off existing grants of them (`is_active = false`, `ends_at` set), deletes the role if nothing was ever
+    granted, otherwise renames it "(retired)" with no permissions. Creating a user with either role is refused (422).
+  * Escalation is two levels: facility managers (holders of `manage_tickets`), then the owner side (holders of
+    `approve_high_value_work`, company scope included). Default `escalation_minutes` is `[0, 1440]`; migration
+    `0003` rewrites projects still on the old default `[0, 240, 1440]`.
+  * Vendors have no login. The manager assigns a work order to a technician or a vendor firm (one list) and records
+    the vendor's steps: set/change visit, vendor started, vendor finished (notes, vendor's bill, optional photos).
+    When the manager records for a vendor, the resident visit code and the after photo are not required (the
+    event says "Recorded by the facility team for <vendor>"); in-house technicians still need both.
+  * Resident / tenant tracker: `GET /service-requests/{id}` now returns `progress` (steps with times, who is
+    attending — vendor name or the technician's first name — visit time, readable history). Costs, vendor ids and
+    approvals stay hidden from residents. The raiser is notified when the job is assigned, a visit is booked and
+    work starts. Booking a visit moves the request to "scheduled".
+  * Manager screens: "What the resident sees" on the request detail (wider dialog), vendor name and visit time on
+    Work orders. The resident's "Was this fixed?" card now sits under the tracker.
+  * Branding: company name "Vedant Developers and Builders" (seed, page title, app manifest). Demo data stays
+    synthetic; the seed adds three vendor firms and two showcase vendor jobs for the demo resident and tenant.
+  * Also fixed (the bug exists on `main` too): technicians could not complete in-unit request jobs because the
+    server requires an after photo and the app had no way to attach one. The completion dialog now uploads photos
+    and blocks "Mark complete" until one is attached for in-unit jobs.
+
 ## Pending
 
 Nothing from the build plan. See Next steps for hardening beyond the requested scope.
@@ -345,6 +369,15 @@ Fixed during Step 3 testing:
 * Marking another user's notification read returned 204 — now 404.
 
 ## Test results
+
+Vedant edition (2026-12-15): `pytest` → **167 passed, 1 skipped** (new `test_vendor_flow.py`: retired roles,
+manager-run vendor job followed by the resident, technician naming and visit code, neighbour isolation; escalation
+test now checks the two levels). `ruff check app tests` clean. `tsc`, `npm run build` clean, `vitest` → **11
+passed**. Fresh database: `alembic upgrade head` + seed OK. Upgrade path checked on the previous demo database
+(helpdesk grant switched off, vendor role removed, escalation setting rewritten). Browser: all pages for six
+roles; the six end-to-end flows; resident and tenant trackers; manager assigns a vendor, books the visit, records
+started and finished, resident sees it resolved without the bill; technician starts with the resident's code and
+cannot complete an in-unit job until a photo is attached.
 
 Site-wide theme (2026-12-13): `tsc -b` clean, `npm run build` clean, `npx vitest run` → **11 passed**. Browser pass:
 every page for six roles at desktop width plus sign-in and resident/manager pages on a phone viewport, no page

@@ -11,8 +11,8 @@ A role is assigned to a user **with a scope** (`user_role_assignments.scope_type
 | scope_type | scope_id | Typical roles |
 |---|---|---|
 | `company` | – | Super Administrator, Owner, Owner Executive, Read-Only Auditor |
-| `project` | project id | Facility Manager, Helpdesk Executive, Technician, Security Staff, Concierge Staff, Vendor |
-| `tower` | tower id | Tower-scoped Manager / Helpdesk / Security |
+| `project` | project id | Facility Manager, Technician, Security Staff, Concierge Staff |
+| `tower` | tower id | Tower-scoped Manager / Security (custom roles) |
 | `unit` | unit id | Resident roles (owner-occupier, non-resident owner, tenant, household member) |
 
 A user can hold several assignments (e.g. a manager of two projects who is also a resident of a unit).
@@ -104,66 +104,70 @@ return 403.
 
 Legend: ● granted by default.
 
-| Permission | Super Admin | Owner | Owner Exec | Facility Mgr | Helpdesk | Technician | Security | Concierge | Vendor | Resident Owner (occupier) | Non-resident Owner | Tenant | Household Member* | Auditor |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| manage_company | ● | ● | | | | | | | | | | | | |
-| view_projects | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
-| manage_projects | ● | ● | | ● | | | | | | | | | | |
-| view_units / manage_units | ●/● | ●/● | ●/ | ●/● | ●/ | | ●/ | ●/ | | | | | | ●/ |
-| view_residents | ● | | | ● | ● | | ● | ● | | | | | | |
-| view_contact_details | ● | | | ● | ● | | | ● | | | | | | |
-| manage_occupancy | ● | | | ● | | | | | | | | | | |
-| manage_users / manage_roles | ●/● | ●/● | | ●/ | | | | | | | | | | |
-| manage_settings | ● | ● | | ● | | | | | | | | | | |
-| view_audit_logs | ● | ● | | ● | | | | | | | | | | ● |
-| manage_vendors | ● | | | ● | | | | | | | | | | |
-| view_tickets | ● | ● | ● | ● | ● | ● | | | ● | ● | ● | ● | ● | ● |
-| create_ticket | ● | | | ● | ● | | | | | ● | ● | ● | ● | |
-| manage_tickets | ● | | | ● | ● | | | | | | | | | |
-| assign_work_order | ● | | | ● | ● | | | | | | | | | |
-| update_work_order | ● | | | ● | | ● | | | ● | | | | | |
-| close_work_order | ● | | | ● | | | | | | | | | | |
-| approve_work_order | ● | | | ● | | | | | | | | | | |
-| approve_high_value_work | ● | ● | | | | | | | | | | | | |
-| view_assets / manage_assets | ●/● | ●/ | ●/ | ●/● | ●/ | ●/ | | | | | | | | ●/ |
-| manage_pm_schedules | ● | | | ● | | | | | | | | | | |
-| manage_inspections | ● | | | ● | ● | ● | | | | | | | | |
-| record_meter_readings | ● | | | ● | ● | ● | | | | | | | | |
-| view_defects / manage_defects | ●/● | ●/● | ●/ | ●/● | | | | | | | | | | ●/ |
-| view_household | ● | | | | | | | | | ● | | ● | ● | |
-| manage_household | ● | | | | | | | | | ● | | ● | | |
-| view_household_private | | | | | | | | | | ● | | ● | ● | |
-| manage_domestic_staff | | | | | | | | | | ● | | ● | | |
-| manage_documents | | | | | | | | | | ● | ● | ● | | |
-| create_concierge_request | | | | | | | | | | ● | ● | ● | ● | |
-| fulfil_concierge_request | ● | | | ● | | | | ● | | | | | | |
-| manage_concierge_catalog | ● | | | ● | | | | | | | | | | |
-| order_service | | | | | | | | | | ● | | ● | ● | |
-| fulfil_service_order | ● | | | ● | | | | ● | ● | | | | | |
-| manage_service_catalog | ● | | | ● | | | | | | | | | | |
-| view_community | ● | ● | ● | ● | ● | ● | ● | ● | | ● | ● | ● | ● | ● |
-| book_amenity | | | | | | | | | | ● | | ● | ● | |
-| manage_amenities | ● | | | ● | ● | | | | | | | | | |
-| override_booking | ● | | | ● | | | | | | | | | | |
-| approve_visitor | | | | | | | | | | ● | | ● | ● | |
-| manage_gate | ● | | | ● | | | ● | | | | | | | |
-| view_visitor_logs | ● | | | ● | | | ● | | | ● | | ● | ● | |
-| publish_notice / create_poll / manage_events | ● | | | ● | ● | | | | | | | | | |
-| vote_poll / rsvp_event | | | | | | | | | | ● | ● | ● | ● | |
-| report_incident | ● | | | ● | ● | ● | ● | | | ● | ● | ● | ● | |
-| manage_incidents | ● | | | ● | ● | | ● | | | | | | | |
-| view_dues | ● | | | ● | ● | | | | | ● | ● | ● | ● | ● |
-| pay_dues | | | | | | | | | | ● | ● | ● | ● | |
-| generate_invoices | ● | | | ● | | | | | | | | | | |
-| record_offline_payment | ● | | | ● | | | | | | | | | | |
-| waive_charges | ● | | | ● | | | | | | | | | | |
-| approve_waiver | ● | ● | | ● | | | | | | | | | | |
-| manage_charge_rules | ● | ● | | ● | | | | | | | | | | |
-| view_collections | ● | ● | ● | ● | | | | | | | | | | ● |
-| view_reports | ● | ● | ● | ● | ● | | | | | | | | | ● |
-| view_portfolio_analytics | ● | ● | ● | | | | | | | | | | | |
-| access_ai_command_center | ● | ● | ● | ● | ● | | | | | ● | ● | ● | ● | |
-| view_approvals | ● | ● | | ● | | | | | | | | | | |
+Vedant edition: there are no Helpdesk or Vendor roles. The facility manager triages requests, assigns technicians or
+vendor firms and records vendor progress (vendors have no login). Migration `0003` switches off existing grants of
+those roles. Clients can still define their own roles through the roles API.
+
+| Permission | Super Admin | Owner | Owner Exec | Facility Mgr | Technician | Security | Concierge | Resident Owner (occupier) | Non-resident Owner | Tenant | Household Member* | Auditor |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| manage_company | ● | ● | | | | | | | | | | |
+| view_projects | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| manage_projects | ● | ● | | ● | | | | | | | | |
+| view_units / manage_units | ●/● | ●/● | ●/ | ●/● | | ●/ | ●/ | | | | | ●/ |
+| view_residents | ● | | | ● | | ● | ● | | | | | |
+| view_contact_details | ● | | | ● | | | ● | | | | | |
+| manage_occupancy | ● | | | ● | | | | | | | | |
+| manage_users / manage_roles | ●/● | ●/● | | ●/ | | | | | | | | |
+| manage_settings | ● | ● | | ● | | | | | | | | |
+| view_audit_logs | ● | ● | | ● | | | | | | | | ● |
+| manage_vendors | ● | | | ● | | | | | | | | |
+| view_tickets | ● | ● | ● | ● | ● | | | ● | ● | ● | ● | ● |
+| create_ticket | ● | | | ● | | | | ● | ● | ● | ● | |
+| manage_tickets | ● | | | ● | | | | | | | | |
+| assign_work_order | ● | | | ● | | | | | | | | |
+| update_work_order | ● | | | ● | ● | | | | | | | |
+| close_work_order | ● | | | ● | | | | | | | | |
+| approve_work_order | ● | | | ● | | | | | | | | |
+| approve_high_value_work | ● | ● | | | | | | | | | | |
+| view_assets / manage_assets | ●/● | ●/ | ●/ | ●/● | ●/ | | | | | | | ●/ |
+| manage_pm_schedules | ● | | | ● | | | | | | | | |
+| manage_inspections | ● | | | ● | ● | | | | | | | |
+| record_meter_readings | ● | | | ● | ● | | | | | | | |
+| view_defects / manage_defects | ●/● | ●/● | ●/ | ●/● | | | | | | | | ●/ |
+| view_household | ● | | | | | | | ● | | ● | ● | |
+| manage_household | ● | | | | | | | ● | | ● | | |
+| view_household_private | | | | | | | | ● | | ● | ● | |
+| manage_domestic_staff | | | | | | | | ● | | ● | | |
+| manage_documents | | | | | | | | ● | ● | ● | | |
+| create_concierge_request | | | | | | | | ● | ● | ● | ● | |
+| fulfil_concierge_request | ● | | | ● | | | ● | | | | | |
+| manage_concierge_catalog | ● | | | ● | | | | | | | | |
+| order_service | | | | | | | | ● | | ● | ● | |
+| fulfil_service_order | ● | | | ● | | | ● | | | | | |
+| manage_service_catalog | ● | | | ● | | | | | | | | |
+| view_community | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| book_amenity | | | | | | | | ● | | ● | ● | |
+| manage_amenities | ● | | | ● | | | | | | | | |
+| override_booking | ● | | | ● | | | | | | | | |
+| approve_visitor | | | | | | | | ● | | ● | ● | |
+| manage_gate | ● | | | ● | | ● | | | | | | |
+| view_visitor_logs | ● | | | ● | | ● | | ● | | ● | ● | |
+| publish_notice / create_poll / manage_events | ● | | | ● | | | | | | | | |
+| vote_poll / rsvp_event | | | | | | | | ● | ● | ● | ● | |
+| report_incident | ● | | | ● | ● | ● | | ● | ● | ● | ● | |
+| manage_incidents | ● | | | ● | | ● | | | | | | |
+| view_dues | ● | | | ● | | | | ● | ● | ● | ● | ● |
+| pay_dues | | | | | | | | ● | ● | ● | ● | |
+| generate_invoices | ● | | | ● | | | | | | | | |
+| record_offline_payment | ● | | | ● | | | | | | | | |
+| waive_charges | ● | | | ● | | | | | | | | |
+| approve_waiver | ● | ● | | ● | | | | | | | | |
+| manage_charge_rules | ● | ● | | ● | | | | | | | | |
+| view_collections | ● | ● | ● | ● | | | | | | | | ● |
+| view_reports | ● | ● | ● | ● | | | | | | | | ● |
+| view_portfolio_analytics | ● | ● | ● | | | | | | | | | |
+| access_ai_command_center | ● | ● | ● | ● | | | | ● | ● | ● | ● | |
+| view_approvals | ● | ● | | ● | | | | | | | | |
 
 \* Household Member is the **maximum** a household member may receive. The actual set is the primary resident's
 delegation (`permission_limit`), defaulting to `view_projects, view_community, view_household, view_tickets,

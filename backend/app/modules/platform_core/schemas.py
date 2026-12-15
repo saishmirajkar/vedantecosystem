@@ -291,7 +291,7 @@ class UserCreate(BaseModel):
     role_key: str | None = None
     scope_type: Literal["company", "project", "tower", "unit"] | None = None
     scope_id: uuid.UUID | None = None
-    staff_type: Literal["technician", "security", "concierge", "helpdesk", "provider"] | None = None
+    staff_type: Literal["technician", "security", "concierge", "provider"] | None = None
     vendor_id: uuid.UUID | None = None
     service_provider_id: uuid.UUID | None = None
     skills: list[str] = []

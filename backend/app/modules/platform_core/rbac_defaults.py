@@ -153,15 +153,6 @@ ROLES: dict[str, dict] = {
             "view_collections", "view_reports", "access_ai_command_center", "view_approvals",
         },
     },
-    "helpdesk": {
-        "name": "Helpdesk Executive", "scope": "project", "shell": "manager",
-        "description": "Front-line ticket and community desk",
-        "permissions": {"view_projects", "view_units", "view_residents", "view_contact_details", "view_tickets",
-                        "create_ticket", "manage_tickets", "assign_work_order", "view_assets", "manage_inspections",
-                        "record_meter_readings", "view_community", "manage_amenities", "publish_notice",
-                        "create_poll", "manage_events", "report_incident", "manage_incidents", "view_dues",
-                        "view_reports", "access_ai_command_center"},
-    },
     "technician": {
         "name": "Technician / Maintenance Staff", "scope": "project", "shell": "technician",
         "description": "Works assigned work orders",
@@ -179,11 +170,6 @@ ROLES: dict[str, dict] = {
         "description": "Concierge and essential-service fulfilment",
         "permissions": {"view_projects", "view_units", "view_residents", "view_contact_details", "view_community",
                         "fulfil_concierge_request", "fulfil_service_order"},
-    },
-    "vendor": {
-        "name": "Vendor / Service Partner", "scope": "project", "shell": "desk",
-        "description": "External partner updating assigned orders",
-        "permissions": {"view_projects", "view_tickets", "update_work_order", "fulfil_service_order"},
     },
     "resident_owner": {
         "name": "Resident Owner (occupier)", "scope": "unit", "shell": "resident",
@@ -219,3 +205,7 @@ ROLES: dict[str, dict] = {
 for _key, _role in ROLES.items():
     unknown = set(_role["permissions"]) - _ALL
     assert not unknown, f"Role {_key} references unknown permissions {unknown}"
+
+#: Roles this edition does not offer. The facility manager triages requests and assigns vendors directly (vendors
+#: have no login); migration 0003 revokes any existing grants of these roles.
+RETIRED_ROLES = ("helpdesk", "vendor")

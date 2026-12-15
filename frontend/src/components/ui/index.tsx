@@ -196,8 +196,8 @@ export function DataTable<T extends Record<string, unknown>>({ rows, columns, em
   );
 }
 
-export function Modal({ open, onClose, title, children, footer }:
-  { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode }) {
+export function Modal({ open, onClose, title, children, footer, wide = false }:
+  { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -207,7 +207,8 @@ export function Modal({ open, onClose, title, children, footer }:
   }, [open]);
   return (
     <dialog ref={ref} onClose={onClose} onCancel={onClose}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-[28px] bg-card p-0 text-ink shadow-2xl backdrop:bg-ink/35 backdrop:backdrop-blur-[2px]">
+      className={clsx("m-auto rounded-[28px]", wide ? "w-[min(48rem,calc(100vw-2rem))]" : "w-[min(32rem,calc(100vw-2rem))]",
+        "bg-card p-0 text-ink shadow-2xl backdrop:bg-ink/35 backdrop:backdrop-blur-[2px]")}>
       <div className="flex items-center justify-between gap-3 px-6 pb-2 pt-5">
         <h2 className="font-display text-[20px] font-semibold tracking-[-0.03em]">{title}</h2>
         <button aria-label="Close" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/80 hover:bg-white">

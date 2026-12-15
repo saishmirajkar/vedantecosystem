@@ -244,6 +244,7 @@ class WorkOrderOut(ORM):
     assignee_user_id: uuid.UUID | None
     assignee_name: str | None = None
     vendor_id: uuid.UUID | None
+    vendor_name: str | None = None
     status: str
     priority: str
     estimated_cost: Decimal

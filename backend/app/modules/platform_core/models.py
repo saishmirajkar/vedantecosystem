@@ -254,7 +254,7 @@ class StaffProfile(IdMixin, TimestampMixin, Base):
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id"), index=True)
-    staff_type: Mapped[str] = mapped_column(String(32))  # technician | security | concierge | helpdesk | provider
+    staff_type: Mapped[str] = mapped_column(String(32))  # technician | security | concierge | provider (older rows may say helpdesk)
     skills: Mapped[list[str]] = mapped_column(ARRAY(String(64)), default=list)
     employee_code: Mapped[str | None] = mapped_column(String(64))
     vendor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("vendors.id"))

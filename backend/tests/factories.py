@@ -47,6 +47,22 @@ def grant(db: Session, user: User, role: str, scope_type: str, scope_id=None) ->
                         skip_checks=True)
 
 
+#: A client-defined desk role (this edition ships no helpdesk role): ticket triage without approval authority.
+#: Used to test tower scoping and work-order approval thresholds for a user below the facility manager.
+TOWER_DESK_PERMISSIONS = ("view_projects", "view_units", "view_residents", "view_tickets", "create_ticket",
+                          "manage_tickets", "assign_work_order", "view_community")
+
+
+def tower_desk_role(db: Session) -> None:
+    from app.modules.platform_core.models import Role, RolePermission
+
+    role = Role(key="tower_desk", name="Tower desk (custom)", description="Test-only custom role", is_system=False,
+                default_scope_type="tower", shell="manager")
+    role.permissions = [RolePermission(permission_key=p) for p in TOWER_DESK_PERMISSIONS]
+    db.add(role)
+    db.flush()
+
+
 def ctx_for(db: Session, user: User):
     return build_access_context(db, user)
 
@@ -97,8 +113,9 @@ def build_world(db: Session) -> SimpleNamespace:
     grant(db, w.mgr_a, "facility_manager", "project", w.pa.id)
     w.mgr_b = make_user(db, "Mandy Beta", "mgr.b@example.com", "+919000000002")
     grant(db, w.mgr_b, "facility_manager", "project", w.pb.id)
+    tower_desk_role(db)
     w.helpdesk_tb = make_user(db, "Tower B Desk", "desk.tb@example.com")
-    grant(db, w.helpdesk_tb, "helpdesk", "tower", w.tb.id)
+    grant(db, w.helpdesk_tb, "tower_desk", "tower", w.tb.id)
     w.tech = make_user(db, "Tara Tech", "tech@example.com", "+919000000003")
     grant(db, w.tech, "technician", "project", w.pa.id)
     db.add(StaffProfile(user_id=w.tech.id, project_id=w.pa.id, staff_type="technician", skills=["plumbing"]))

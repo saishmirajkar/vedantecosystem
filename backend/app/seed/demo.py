@@ -20,7 +20,7 @@ import sys
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -94,8 +94,8 @@ def _name(rng: random.Random) -> str:
 
 def _setup(c: Ctx) -> None:
     c.call("POST", "/setup/initialize", None, {
-        "company": {"name": "Demo Developer Group", "company_type": "developer", "contact_email": "office@example.com",
-                    "brand_primary": "#1f3a5f", "brand_accent": "#c9a227"},
+        "company": {"name": "Vedant Developers and Builders", "company_type": "developer", "contact_email": "office@example.com",
+                    "brand_primary": "#171715", "brand_accent": "#c3dd1f"},
         "admin_full_name": "Demo Administrator", "admin_email": "admin@example.com", "admin_password": c.password})
     c.users["admin"] = c.user("admin@example.com")
 
@@ -131,7 +131,6 @@ def _staff(c: Ctx) -> None:
     people = [
         ("owner", "Olivia Developer", "owner", "company", None, None, []),
         ("manager", "Manish Facility", "facility_manager", "project", c.project_id, None, []),
-        ("helpdesk", "Hema Helpdesk", "helpdesk", "project", c.project_id, "helpdesk", []),
         ("tech", "Tarun Technician", "technician", "project", c.project_id, "technician", ["plumbing", "carpentry", "civil"]),
         ("tech2", "Esha Electrician", "technician", "project", c.project_id, "technician", ["electrical", "hvac", "intercom"]),
         ("gate", "Gopal Gate", "security", "project", c.project_id, "security", []),
@@ -255,6 +254,12 @@ def _property_ops(c: Ctx) -> None:
                                             "checklist": ["Visual inspection", "Safety checks", "Log readings"],
                                             "default_assignee_id": str(c.users["tech2" if lift else "tech"].id)})
 
+    # Vendors have no login in this edition: the manager assigns them and records their progress.
+    vendors = {cat: c.call("POST", "/vendors", m, {"name": name, "services": [cat], "phone": phone})
+               for cat, name, phone in [("plumbing", "Shree Sai Plumbing Works", "+910000000301"),
+                                        ("hvac", "CoolBreeze AC Services", "+910000000302"),
+                                        ("electrical", "BrightSpark Electricals", "+910000000303")]}
+
     occupied = list(c.occupant.items())
     picks = c.rng.sample(occupied, k=min(len(occupied), 46))
     picks.insert(0, (str(c.units[0]["id"]), c.users["resident"]))
@@ -274,9 +279,13 @@ def _property_ops(c: Ctx) -> None:
             continue
         c.call("POST", f"/service-requests/{sr['id']}/transition", m, {"action": "acknowledge"})
         if fate in ("assigned", "resolved", "closed"):
-            techs = c.call("GET", f"/service-requests/{sr['id']}/technicians", m)
-            c.call("POST", "/work-orders", m, {"service_request_id": sr["id"], "title": f"Attend: {sr['title']}",
-                                               "assignee_user_id": techs[0]["user_id"] if techs else None, "estimated_cost": "0"})
+            vendor = vendors.get(sr["category_code"]) if c.rng.random() < 0.5 else None
+            techs = [] if vendor else c.call("GET", f"/service-requests/{sr['id']}/technicians", m)
+            wo = c.call("POST", "/work-orders", m, {"service_request_id": sr["id"], "title": f"Attend: {sr['title']}",
+                                                    "assignee_user_id": techs[0]["user_id"] if techs else None,
+                                                    "vendor_id": vendor["id"] if vendor else None, "estimated_cost": "0"})
+            if vendor and fate == "assigned" and c.rng.random() < 0.6:
+                c.call("PATCH", f"/work-orders/{wo['id']}", m, {"scheduled_start": _visit(c, c.rng.randint(1, 3))})
         if fate in ("resolved", "closed"):
             c.call("POST", f"/service-requests/{sr['id']}/transition", m, {"action": "resolve", "note": "Fixed on site."})
             backdate[sr["id"]] = c.rng.randint(1, 26)
@@ -285,6 +294,7 @@ def _property_ops(c: Ctx) -> None:
                    {"rating": c.rng.choices([5, 4, 3, 2], [5, 4, 2, 1])[0], "comment": "Thanks"})
         elif fate == "ack" and c.rng.random() < 0.5:
             backdate[sr["id"]] = c.rng.randint(2, 5)
+    _vendor_showcase(c, vendors)
     # synthetic history: spread requests over the last weeks (timestamps only; statuses came from the real API)
     for sr_id, days in backdate.items():
         sr = c.db.get(ServiceRequest, uuid.UUID(sr_id))
@@ -297,6 +307,31 @@ def _property_ops(c: Ctx) -> None:
             sr.resolution_breached = sr.resolved_at > sr.resolution_due_at
     c.db.flush()
     c.log.append(f"Property: {len(assets)} assets with PM schedules, {len(created)} service requests")
+
+
+def _visit(c: Ctx, days: int, hour: int = 11) -> str:
+    from zoneinfo import ZoneInfo
+
+    local = datetime.combine(c.today + timedelta(days=days), time(hour, 0), tzinfo=ZoneInfo("Asia/Kolkata"))
+    return local.isoformat()
+
+
+def _vendor_showcase(c: Ctx, vendors: dict[str, dict]) -> None:
+    """Requests that show the resident progress view: a booked vendor visit and a vendor job under way."""
+    m = c.users["manager"]
+    for who, unit_id, cat, title, desc, started in [
+        ("resident", str(c.units[0]["id"]), "hvac", "AC not cooling", "Split AC in the living room blows warm air.", False),
+        ("tenant", next(u for u, p in c.occupant.items() if p is c.users["tenant"]), "plumbing",
+         "Bathroom tap leaking", "The wash basin tap keeps dripping.", True),
+    ]:
+        sr = c.call("POST", "/service-requests", c.users[who], {"unit_id": unit_id, "category_code": cat,
+                                                               "title": title, "description": desc})
+        c.call("POST", f"/service-requests/{sr['id']}/transition", m, {"action": "acknowledge"})
+        wo = c.call("POST", "/work-orders", m, {"service_request_id": sr["id"], "title": f"Attend: {title}",
+                                                "vendor_id": vendors[cat]["id"], "estimated_cost": "0"})
+        c.call("PATCH", f"/work-orders/{wo['id']}", m, {"scheduled_start": _visit(c, 0 if started else 1)})
+        if started:
+            c.call("POST", f"/work-orders/{wo['id']}/start", m, {})
 
 
 def _slot(c: Ctx, amenity_id: str, day: date) -> dict | None:
@@ -561,7 +596,7 @@ def main() -> int:
     print("\nLogins (password: the DEMO_PASSWORD you set, default shown in README):")
     for role, email in [("Owner", "owner@example.com"), ("Manager", "manager@example.com"), ("Resident", "resident@example.com"),
                         ("Tenant", "tenant@example.com"), ("Technician", "tech@example.com"), ("Gate", "gate@example.com"),
-                        ("Concierge desk", "desk@example.com"), ("Helpdesk", "helpdesk@example.com"), ("Super admin", "admin@example.com")]:
+                        ("Concierge desk", "desk@example.com"), ("Super admin", "admin@example.com")]:
         print(f"  {role:15} {email}")
     if not get_settings().demo_mode:
         print("\nSet DEMO_MODE=true so the app shows the DEMO DATA badge.")

@@ -159,7 +159,7 @@ def test_reopen_and_cancel_rules(client, world):
 
 def test_work_order_approval_thresholds(client, db, world):
     h = headers(world.helpdesk_tb)
-    # Helpdesk (no approval authority) creating a 25,000 job in tower B: needs manager approval.
+    # A tower desk user (custom role, no approval authority) creating a 25,000 job in tower B: needs manager approval.
     r = client.post("/api/v1/work-orders", headers=h, json={
         "project_id": str(world.pa.id), "unit_id": str(world.ub1.id), "title": "Replace water heater",
         "estimated_cost": "25000", "assignee_user_id": str(world.tech.id)})
@@ -195,9 +195,14 @@ def test_sla_breach_and_escalation(client, db, world):
     later = obj.resolution_due_at + timedelta(minutes=300)
     counts = service.check_sla(db, now=later)
     assert counts["response_breached"] == 1 and counts["resolution_breached"] == 1
-    assert obj.escalation_level == 2  # 0 and 240 minutes passed
+    assert obj.escalation_level == 1  # managers at 0 minutes; the owner only after 1,440
     again = service.check_sla(db, now=later)
     assert again["escalated"] == 0
+    service.check_sla(db, now=obj.resolution_due_at + timedelta(minutes=1500))
+    assert obj.escalation_level == 2
+    owner_notes = db.execute(select(Notification).where(Notification.user_id == world.owner.id,
+                                                        Notification.title.like("SLA breach L2%"))).scalars().all()
+    assert owner_notes
     notes = db.execute(select(Notification).where(Notification.user_id == world.mgr_a.id,
                                                   Notification.title.like("SLA breach%"))).scalars().all()
     assert notes

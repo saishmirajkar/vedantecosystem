@@ -6,6 +6,7 @@ import { dateTime } from "@/lib/format";
 import { useAct } from "@/lib/mutate";
 import { Button, Card, DataTable, Field, Input, Modal, PageHeader, Select, StatusBadge, Textarea } from "@/components/ui";
 import { Feedback } from "@/components/Feedback";
+import { RequestProgress, type Progress } from "@/features/requests/Progress";
 
 function NewRequest({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (msg: string) => void }) {
   const { unitId } = useAuth();
@@ -42,7 +43,7 @@ function NewRequest({ open, onClose, onDone }: { open: boolean; onClose: () => v
 }
 
 function Detail({ id, onClose }: { id: string; onClose: () => void }) {
-  const sr = useGet<Row & { comments: Row[] }>("sr", `/service-requests/${id}`);
+  const sr = useGet<Row & { comments: Row[]; progress: Progress }>("sr", `/service-requests/${id}`);
   const [comment, setComment] = useState("");
   const [rating, setRating] = useState("5");
   const act = useAct();
@@ -52,8 +53,20 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
       {d && (
         <>
           <div className="flex flex-wrap gap-2"><StatusBadge status={String(d.status)} />
-            <span className="text-sm text-slate-500">Resolve by {dateTime(String(d.resolution_due_at ?? ""))}</span></div>
+            {!["resolved", "closed", "cancelled"].includes(String(d.status)) &&
+              <span className="text-sm text-slate-500">Target: fixed by {dateTime(String(d.resolution_due_at ?? ""))}</span>}</div>
           <p className="text-sm">{String(d.description)}</p>
+          <RequestProgress progress={d.progress} />
+          {d.status === "resolved" && (
+            <Card title="Was this fixed?">
+              <div className="flex flex-wrap items-end gap-2">
+                <Field label="Rating"><Select value={rating} onChange={(e) => setRating(e.target.value)}
+                  options={["5", "4", "3", "2", "1"].map((v) => ({ value: v, label: `${v} ★` }))} /></Field>
+                <Button onClick={() => act.run(() => post(`/service-requests/${id}/confirm-resolution`, { rating: Number(rating) }), "Thanks for confirming")}>Confirm fixed</Button>
+                <Button variant="secondary" onClick={() => act.run(() => post(`/service-requests/${id}/transition`, { action: "reopen", note: "Not fixed" }), "Request reopened")}>Not fixed, reopen</Button>
+              </div>
+            </Card>
+          )}
           <div className="space-y-2">
             {d.comments.map((c) => (
               <div key={String(c.id)} className="rounded-[14px] bg-white p-3 text-sm">
@@ -67,16 +80,6 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
             <Button variant="secondary" disabled={!comment} loading={act.pending}
               onClick={() => act.run(async () => { await post(`/service-requests/${id}/comments`, { body: comment }); setComment(""); })}>Send</Button>
           </div>
-          {d.status === "resolved" && (
-            <Card title="Was this fixed?">
-              <div className="flex flex-wrap items-end gap-2">
-                <Field label="Rating"><Select value={rating} onChange={(e) => setRating(e.target.value)}
-                  options={["5", "4", "3", "2", "1"].map((v) => ({ value: v, label: `${v} ★` }))} /></Field>
-                <Button onClick={() => act.run(() => post(`/service-requests/${id}/confirm-resolution`, { rating: Number(rating) }), "Thanks for confirming")}>Confirm fixed</Button>
-                <Button variant="secondary" onClick={() => act.run(() => post(`/service-requests/${id}/transition`, { action: "reopen", note: "Not fixed" }), "Request reopened")}>Not fixed, reopen</Button>
-              </div>
-            </Card>
-          )}
           <Feedback error={act.error} notice={act.notice} />
         </>
       )}

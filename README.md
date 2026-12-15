@@ -1,4 +1,18 @@
-# Above Residential — AI Residential Operations Platform
+# Vedant Developers and Builders — Residential Operations Platform
+
+> **Vedant edition** (branch `vedant-developers`). This branch is the platform on `main`, branded for Vedant Developers
+> and Builders, with one change to how repairs are run:
+> * There are no **helpdesk** or **vendor** logins. The facility manager triages requests and assigns either an in-house
+>   technician or a vendor firm directly. Vendors do not sign in: the manager records the vendor's visit time, start
+>   and completion (`Work orders` and the request view: *Set visit*, *Vendor started*, *Vendor finished*).
+> * Residents and tenants follow every request step by step: received, accepted, assigned (vendor firm or the
+>   technician's first name), visit time, work started, fixed, confirmed, with a plain history. Costs, internal notes
+>   and staff contact details are never shown to them. They are notified at each step.
+> * Overdue requests escalate to the facility managers first, then to the developer owner.
+> * Upgrading an existing installation: `alembic upgrade head` (migration `0003`) switches off existing helpdesk and
+>   vendor grants (kept as history).
+>
+> The demo data stays synthetic ("Demo Residency"); only the company name is Vedant's.
 
 A white-label platform for running residential communities after handover. It serves the **Owner** (the developer), the
 **Manager** (facility team) and the **Resident** (owners and tenants), plus technicians, gate staff, the concierge desk and
@@ -148,7 +162,6 @@ seeding.
 | Technician | `tech@example.com` | Assigned jobs |
 | Gate | `gate@example.com` | Gate verification |
 | Concierge desk | `desk@example.com` | Concierge queue |
-| Helpdesk | `helpdesk@example.com` | Manager shell (requests) |
 | Super admin | `admin@example.com` | Owner shell |
 
 The login page also supports one-time codes by phone: `+910000000101` (resident) or `+910000000202` (tenant). SMS is a

@@ -6,6 +6,8 @@ import { dateTime, humanize } from "@/lib/format";
 import { useAct } from "@/lib/mutate";
 import { Badge, Button, Card, DataTable, Field, Input, Modal, PageHeader, Select, StatusBadge, Textarea } from "@/components/ui";
 import { Feedback } from "@/components/Feedback";
+import { RequestProgress, type Progress } from "@/features/requests/Progress";
+import { parseAssignee, useAssignees, VendorSteps } from "@/features/requests/WorkOrderTools";
 
 // Mirrors the server's transition rules; the server re-checks every action. "Hold" needs a note.
 const NEXT: Record<string, string[]> = {
@@ -15,15 +17,17 @@ const NEXT: Record<string, string[]> = {
 };
 
 function Detail({ id, onClose }: { id: string; onClose: () => void }) {
-  const sr = useGet<Row & { comments: Row[]; work_orders: Row[] }>("sr", `/service-requests/${id}`);
+  const sr = useGet<Row & { comments: Row[]; work_orders: Row[]; progress: Progress }>("sr", `/service-requests/${id}`);
   const techs = useList<{ user_id: string; name: string; open_jobs: number; skill_match: boolean }>("techs", `/service-requests/${id}/technicians`);
+  const { options: everyone } = useAssignees();
+  const vendorOptions = everyone.filter((o) => o.value.startsWith("v:"));
   const act = useAct();
   const [note, setNote] = useState("");
   const [internal, setInternal] = useState(true);
-  const [wo, setWo] = useState({ title: "", assignee_user_id: "", estimated_cost: "0" });
+  const [wo, setWo] = useState({ title: "", assignee: "", estimated_cost: "0" });
   const d = sr.data;
   return (
-    <Modal open onClose={onClose} title={d ? `${String(d.number)} · ${String(d.title)}` : "Request"}>
+    <Modal wide open onClose={onClose} title={d ? `${String(d.number)} · ${String(d.title)}` : "Request"}>
       {d && <>
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={String(d.status)} /><Badge>{humanize(String(d.priority))}</Badge>
@@ -38,17 +42,22 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
               onClick={() => act.run(() => post(`/service-requests/${id}/transition`, { action: a, note: note || null }), `${humanize(a)}: done`)}>{humanize(a)}</Button>
           ))}
         </div>
+        <Card title="What the resident sees"><RequestProgress progress={d.progress} compact /></Card>
         <Card title="Work orders">
-          <DataTable rows={d.work_orders} empty="No work orders yet." columns={[{ key: "number", label: "WO" }, { key: "assignee_name", label: "Assignee" }, { key: "status", label: "Status" }]} />
+          <DataTable rows={d.work_orders} empty="No work orders yet." columns={[{ key: "number", label: "WO" },
+            { key: "assignee_name", label: "Assigned to", render: (w) => String(w.vendor_name ?? w.assignee_name ?? "—") },
+            { key: "status", label: "Status" },
+            { key: "x", label: "", render: (w) => <div className="flex flex-wrap gap-1"><VendorSteps w={w} /></div> }]} />
           {!["resolved", "closed", "cancelled"].includes(String(d.status)) && (
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
               <Input placeholder="Work to do" value={wo.title} onChange={(e) => setWo({ ...wo, title: e.target.value })} />
-              <Select value={wo.assignee_user_id} placeholder="Assign technician" onChange={(e) => setWo({ ...wo, assignee_user_id: e.target.value })}
-                options={(techs.rows ?? []).map((t) => ({ value: t.user_id, label: `${t.name}${t.skill_match ? " ★" : ""} (${t.open_jobs} open)` }))} />
+              <Select value={wo.assignee} placeholder="Assign technician or vendor" onChange={(e) => setWo({ ...wo, assignee: e.target.value })}
+                options={[...(techs.rows ?? []).map((t) => ({ value: `u:${t.user_id}`, label: `${t.name}${t.skill_match ? " ★" : ""} · technician (${t.open_jobs} open)` })),
+                  ...vendorOptions]} />
               <Input type="number" min={0} placeholder="Estimated cost" value={wo.estimated_cost} onChange={(e) => setWo({ ...wo, estimated_cost: e.target.value })} />
               <Button size="sm" disabled={!wo.title} className="sm:col-span-3" onClick={() => act.run(async () => {
-                const r = await post<Row>("/work-orders", { service_request_id: id, title: wo.title, assignee_user_id: wo.assignee_user_id || null, estimated_cost: wo.estimated_cost || "0" }, true);
-                setWo({ title: "", assignee_user_id: "", estimated_cost: "0" });
+                const r = await post<Row>("/work-orders", { service_request_id: id, title: wo.title, ...parseAssignee(wo.assignee), estimated_cost: wo.estimated_cost || "0" }, true);
+                setWo({ title: "", assignee: "", estimated_cost: "0" });
                 return r;
               }, "Work order created (high-cost work goes to approval first)")}>Create work order</Button>
             </div>

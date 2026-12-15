@@ -1,0 +1,112 @@
+"""Vedant edition: no helpdesk or vendor logins. The manager assigns a vendor and records its progress; the resident
+follows the request through a progress view that never shows costs, internal notes or staff contact details."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+from sqlalchemy import select
+
+from app.core.utils import utcnow
+from app.modules.notifications.models import Notification
+from app.modules.platform_core.rbac_defaults import RETIRED_ROLES, ROLES
+from tests.factories import headers
+from tests.test_property import raise_ticket
+
+
+def _vendor(client, world, name="Shree Plumbing Works"):
+    r = client.post("/api/v1/vendors", headers=headers(world.mgr_a), json={"name": name, "services": ["plumbing"]})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def _titles(db, user):
+    return [n.title for n in db.execute(select(Notification).where(Notification.user_id == user.id)
+                                        .order_by(Notification.created_at)).scalars()]
+
+
+def test_retired_roles_are_not_offered(client, world):
+    for key in RETIRED_ROLES:
+        assert key not in ROLES
+    r = client.post("/api/v1/users", headers=headers(world.admin), json={
+        "full_name": "Hema Desk", "email": "hema@example.com", "send_invite": False, "role_key": "helpdesk",
+        "scope_type": "project", "scope_id": str(world.pa.id)})
+    assert r.status_code == 422
+
+
+def test_manager_runs_a_vendor_job_and_the_resident_follows_it(client, db, world):
+    sr = raise_ticket(client, world.res_a1, world.ua1)
+    vendor = _vendor(client, world)
+    m = headers(world.mgr_a)
+
+    # Assign the vendor straight from the request.
+    r = client.post("/api/v1/work-orders", headers=m, json={"service_request_id": sr["id"], "title": "Fix tap",
+                                                           "vendor_id": vendor["id"], "estimated_cost": "800"})
+    assert r.status_code == 201, r.text
+    wo = r.json()
+    assert wo["status"] == "assigned" and wo["vendor_name"] == "Shree Plumbing Works"
+    detail = client.get(f"/api/v1/service-requests/{sr['id']}", headers=headers(world.res_a1)).json()
+    assert detail["status"] == "assigned"
+    p = detail["progress"]
+    assert p["assignee"] == {"kind": "vendor", "name": "Shree Plumbing Works", "visit_at": None,
+                             "work_status": "assigned"}
+    assert [s["key"] for s in p["steps"] if s["done"]] == ["received", "accepted", "assigned"]
+    assert next(s for s in p["steps"] if s["current"])["key"] == "scheduled"
+
+    # The manager sets the visit time: the request is scheduled and the resident told when.
+    visit = (utcnow() + timedelta(days=1)).replace(microsecond=0)
+    r = client.patch(f"/api/v1/work-orders/{wo['id']}", headers=m, json={"scheduled_start": visit.isoformat()})
+    assert r.status_code == 200, r.text
+    detail = client.get(f"/api/v1/service-requests/{sr['id']}", headers=headers(world.res_a1)).json()
+    assert detail["status"] == "scheduled"
+    assert detail["progress"]["assignee"]["visit_at"] is not None
+    assert any(h["text"] == "Visit scheduled" and h["note"].startswith("Visit on ") for h in detail["progress"]["history"])
+
+    # Vendors have no login: the manager records the start (no visit code) and the completion (no photo).
+    r = client.post(f"/api/v1/work-orders/{wo['id']}/start", headers=m, json={})
+    assert r.status_code == 200, r.text
+    r = client.post(f"/api/v1/work-orders/{wo['id']}/complete", headers=m,
+                    json={"completion_notes": "Washer replaced by the vendor", "actual_cost": "750"})
+    assert r.status_code == 200, r.text
+
+    detail = client.get(f"/api/v1/service-requests/{sr['id']}", headers=headers(world.res_a1)).json()
+    assert detail["status"] == "resolved"
+    p = detail["progress"]
+    assert [s["key"] for s in p["steps"] if s["done"]] == ["received", "accepted", "assigned", "scheduled", "started",
+                                                           "fixed"]
+    assert next(s for s in p["steps"] if s["current"])["key"] == "confirmed"
+    # Residents never see costs or internal material.
+    text = str(detail)
+    assert "750" not in text and "800" not in text and "estimated_cost" not in str(detail["work_orders"])
+    assert "Escalated" not in str(p["history"])
+
+    titles = _titles(db, world.res_a1)
+    assert any(t.endswith(": assigned") for t in titles)
+    assert any(": visit on " in t for t in titles)
+    assert any(t.endswith(": work started") for t in titles)
+    assert any(t.endswith(" resolved") for t in titles)
+
+    # The resident confirms; the last step completes.
+    r = client.post(f"/api/v1/service-requests/{sr['id']}/confirm-resolution", headers=headers(world.res_a1),
+                    json={"rating": 5})
+    assert r.status_code == 200, r.text
+    p = client.get(f"/api/v1/service-requests/{sr['id']}", headers=headers(world.res_a1)).json()["progress"]
+    assert all(s["done"] for s in p["steps"]) and not any(s["current"] for s in p["steps"])
+    assert p["history"][-1]["text"] == "Confirmed fixed, rated 5 of 5"
+
+
+def test_in_house_technician_is_named_by_first_name_and_still_needs_the_visit_code(client, world):
+    sr = raise_ticket(client, world.res_a1, world.ua1)
+    r = client.post("/api/v1/work-orders", headers=headers(world.mgr_a), json={
+        "service_request_id": sr["id"], "title": "Fix tap", "assignee_user_id": str(world.tech.id)})
+    wo = r.json()
+    p = client.get(f"/api/v1/service-requests/{sr['id']}", headers=headers(world.res_a1)).json()["progress"]
+    assert p["assignee"]["kind"] == "team" and p["assignee"]["name"] == "Tara"  # "Tara Tech": first name only
+    # The on-behalf path is only for vendor jobs: a manager starting an in-house job still needs the code.
+    r = client.post(f"/api/v1/work-orders/{wo['id']}/start", headers=headers(world.mgr_a), json={})
+    assert r.status_code == 422
+
+
+def test_a_neighbour_cannot_follow_someone_elses_request(client, world):
+    sr = raise_ticket(client, world.res_a1, world.ua1)
+    assert client.get(f"/api/v1/service-requests/{sr['id']}", headers=headers(world.res_a2)).status_code == 404

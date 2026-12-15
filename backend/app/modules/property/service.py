@@ -16,6 +16,7 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
 
+from fastapi.encoders import jsonable_encoder as jsonable
 from sqlalchemy import and_, false, func, or_, select
 from sqlalchemy.orm import Session
 
@@ -24,7 +25,7 @@ from app.core.errors import Conflict, Forbidden, InvalidTransition, NotFound, Va
 from app.core.ratelimit import hit
 from app.core.scope import AccessContext, Grant, build_access_context
 from app.core.security import constant_time_equals, random_numeric_code, sha256_hex
-from app.core.utils import add_business_minutes, local_today, next_number, utcnow
+from app.core.utils import add_business_minutes, local_today, next_number, tz, utcnow
 from app.modules.notifications.service import notify
 from app.modules.platform_core.approvals import ApprovalHandler, register_handler, request_approval
 from app.modules.platform_core.models import (
@@ -285,6 +286,46 @@ def _event(db: Session, sr: ServiceRequest, to: str, actor: uuid.UUID | None, no
     sr.status = to
 
 
+def _tell_raiser(db: Session, sr: ServiceRequest, title: str, body: str) -> None:
+    if sr.raised_by:
+        notify(db, [sr.raised_by], title=title, body=body, category="ticket", project_id=sr.project_id,
+               link=f"/tickets/{sr.id}")
+
+
+def assignee_label(db: Session, wo: WorkOrder) -> str | None:
+    """What a resident is told about who is coming: the vendor firm, or the technician's first name only."""
+    if wo.vendor_id:
+        v = db.get(Vendor, wo.vendor_id)
+        return v.name if v else None
+    if wo.assignee_user_id:
+        name = db.execute(select(User.full_name).where(User.id == wo.assignee_user_id)).scalar_one_or_none()
+        return name.split()[0] if name else None
+    return None
+
+
+def _local(db: Session, project_id: uuid.UUID, at: datetime) -> str:
+    return at.astimezone(tz(project_timezone(db, project_id))).strftime("%-d %b, %-I:%M %p")
+
+
+def _sr_assigned(db: Session, sr: ServiceRequest, wo: WorkOrder) -> None:
+    who = assignee_label(db, wo) or "The facility team"
+    _tell_raiser(db, sr, f"Ticket {sr.number}: assigned", f"{who} will attend to \u201c{sr.title}\u201d.")
+
+
+def _sr_scheduled(db: Session, actor: uuid.UUID | None, wo: WorkOrder) -> None:
+    """A visit time on a request's work order moves the request to `scheduled` and tells the resident."""
+    if not wo.service_request_id or not wo.scheduled_start or wo.status not in ("assigned", "paused"):
+        return
+    sr = db.get(ServiceRequest, wo.service_request_id)
+    if sr is None or sr.status not in ("acknowledged", "assigned", "scheduled", "reopened"):
+        return
+    when = _local(db, sr.project_id, wo.scheduled_start)
+    sr.scheduled_at = wo.scheduled_start
+    _event(db, sr, "scheduled", actor, f"Visit on {when}")
+    who = assignee_label(db, wo) or "The facility team"
+    _tell_raiser(db, sr, f"Ticket {sr.number}: visit on {when}", f"{who} will visit for \u201c{sr.title}\u201d.")
+
+
 def _staff_recipients(db: Session, sr: ServiceRequest, perm: str = "manage_tickets") -> list[uuid.UUID]:
     return users_with_permission(db, perm, project_id=sr.project_id, include_company=False)
 
@@ -531,6 +572,66 @@ def sr_out(db: Session, sr: ServiceRequest) -> dict[str, Any]:
     return o.model_dump(mode="json")
 
 
+_STEPS = (("received", "Request received"), ("accepted", "Accepted"), ("assigned", "Assigned"),
+          ("scheduled", "Visit scheduled"), ("started", "Work started"), ("fixed", "Fixed"),
+          ("confirmed", "Confirmed"))
+_STEP_OF = {"acknowledged": "accepted", "assigned": "assigned", "scheduled": "scheduled", "in_progress": "started",
+            "resolved": "fixed", "closed": "confirmed"}
+_HISTORY = {"open": "Request received", "acknowledged": "Accepted by the facility team", "assigned": "Assigned",
+            "scheduled": "Visit scheduled", "in_progress": "Work started", "on_hold": "On hold",
+            "resolved": "Marked fixed", "closed": "Closed", "reopened": "Reopened", "cancelled": "Cancelled"}
+#: Notes shown to residents: what the facility team wrote on a step they took, never system or escalation notes.
+_NOTE_SHOWN = ("scheduled", "on_hold", "resolved", "reopened", "cancelled")
+
+
+def sr_progress(db: Session, sr: ServiceRequest) -> dict[str, Any]:
+    """Where a request stands, in resident terms: the steps with their times, who is attending (vendor firm or the
+    technician's first name), the visit time and a plain history. No costs, internal comments or contact details."""
+    events = list(db.execute(select(ServiceRequestEvent).where(ServiceRequestEvent.service_request_id == sr.id)
+                             .order_by(ServiceRequestEvent.created_at)).scalars())
+    events = [e for e in events if e.from_status != e.to_status or e.to_status == "scheduled"]  # drop escalations
+    since_reopen = events
+    for i, e in enumerate(events):
+        if e.to_status == "reopened":
+            since_reopen = events[i + 1:]
+    at: dict[str, datetime] = {"received": sr.created_at}
+    for e in since_reopen:
+        step = _STEP_OF.get(e.to_status)
+        if step and step not in at:
+            at[step] = e.created_at
+    closed_by_team = sr.status == "closed" and sr.rating is None  # auto-closed, or closed by the team
+    wos = list(db.execute(select(WorkOrder).where(WorkOrder.service_request_id == sr.id,
+                                                  WorkOrder.status.not_in(("cancelled", "rejected")))
+                          .order_by(WorkOrder.created_at.desc())).scalars())
+    wo = wos[0] if wos else None
+    if wo and wo.scheduled_start and "scheduled" not in at and wo.status in ("assigned", "paused"):
+        at["scheduled"] = wo.created_at
+    keys = [k for k, _ in _STEPS]
+    reached = max((keys.index(k) for k in at), default=0)
+    show = [(k, label) for k, label in _STEPS if k != "scheduled" or "scheduled" in at or reached < keys.index("started")]
+    current = None if sr.status in ("cancelled", "closed") else next((k for k, _ in show if keys.index(k) > reached), None)
+    steps = [{"key": k, "label": "Closed" if k == "confirmed" and closed_by_team else label, "at": at.get(k),
+              "done": keys.index(k) <= reached, "current": k == current} for k, label in show]
+    name = assignee_label(db, wo) if wo else None
+    last_assigned = max((i for i, e in enumerate(events) if e.to_status == "assigned"), default=-1)
+    history = []
+    for i, e in enumerate(events):
+        text = _HISTORY.get(e.to_status, e.to_status.replace("_", " ").capitalize())
+        if e.to_status == "assigned" and i == last_assigned and name:
+            text = f"Assigned to {name}"
+        if e.to_status == "closed" and sr.rating is not None and e.actor_id == sr.raised_by:
+            text = f"Confirmed fixed, rated {sr.rating} of 5"
+        note = e.note if e.to_status in _NOTE_SHOWN else None
+        history.append({"at": e.created_at, "text": text, "note": note})
+    return {
+        "state": sr.status,
+        "steps": steps,
+        "assignee": {"kind": "vendor" if wo.vendor_id else "team", "name": name, "visit_at": wo.scheduled_start,
+                     "work_status": wo.status} if wo and name else None,
+        "history": history,
+    }
+
+
 def sr_detail(db: Session, ctx: AccessContext, sr_id: uuid.UUID) -> dict[str, Any]:
     from app.modules.property.schemas import EventOut
 
@@ -547,6 +648,7 @@ def sr_detail(db: Session, ctx: AccessContext, sr_id: uuid.UUID) -> dict[str, An
         for w in out["work_orders"]:
             for k in ("estimated_cost", "actual_cost", "materials", "vendor_id", "approval_id", "approval_level"):
                 w.pop(k, None)
+    out["progress"] = jsonable(sr_progress(db, sr))
     out["can"] = {
         "manage": is_ticket_staff(ctx, sr), "confirm": sr.status == "resolved" and sr.raised_by == ctx.user_id,
         "reopen": sr.status in ("resolved", "closed"), "cancel": sr.status in ("open", "acknowledged"),
@@ -584,7 +686,7 @@ def list_service_requests(db: Session, ctx: AccessContext, *, project_id=None, u
 
 
 def check_sla(db: Session, now: datetime | None = None) -> dict[str, int]:
-    """Flag breaches and escalate (level 1: helpdesk, 2: managers, 3: developer owner). Idempotent."""
+    """Flag breaches and escalate (level 1: facility managers, 2+: developer owner). Idempotent."""
     now = now or utcnow()
     counts = {"response_breached": 0, "resolution_breached": 0, "escalated": 0}
     rows = db.execute(select(ServiceRequest).where(ServiceRequest.status.in_(SR_OPEN))
@@ -602,8 +704,8 @@ def check_sla(db: Session, now: datetime | None = None) -> dict[str, int]:
         overdue = (now - sr.resolution_due_at).total_seconds() / 60
         level = sum(1 for m in steps if overdue >= m)
         if level > sr.escalation_level:
-            perm = {1: "manage_tickets", 2: "close_work_order"}.get(level, "approve_high_value_work")
-            recipients = users_with_permission(db, perm, project_id=sr.project_id, include_company=level >= 3)
+            perm = "manage_tickets" if level == 1 else "approve_high_value_work"
+            recipients = users_with_permission(db, perm, project_id=sr.project_id, include_company=level >= 2)
             notify(db, recipients, title=f"SLA breach L{level}: {sr.number}", body=sr.title, category="ticket",
                    project_id=sr.project_id, link=f"/tickets/{sr.id}", priority="high",
                    entity_type="service_request", entity_id=sr.id)
@@ -718,6 +820,8 @@ def create_work_order(db: Session, ctx: AccessContext, data: WorkOrderIn, *, sou
         sr.responded_at = sr.responded_at or utcnow()
         if sr.status in ("open", "acknowledged", "reopened") and wo.status == "assigned":
             _event(db, sr, "assigned", ctx.user_id, f"Work order {wo.number}")
+            _sr_assigned(db, sr, wo)
+            _sr_scheduled(db, ctx.user_id, wo)
         elif sr.status == "open":
             _event(db, sr, "acknowledged", ctx.user_id, f"Work order {wo.number} created")
     audit(db, ctx, "work_order.created", "work_order", wo.id, project_id=project_id,
@@ -751,9 +855,13 @@ def assign_work_order(db: Session, ctx: AccessContext, wo_id: uuid.UUID, data: A
     _assign(db, ctx, wo, data.assignee_user_id, data.vendor_id, data.scheduled_start)
     if wo.service_request_id and wo.status == "assigned":
         sr = db.get(ServiceRequest, wo.service_request_id)
-        if sr.status in ("open", "acknowledged", "reopened"):
+        if sr.status in ("open", "acknowledged", "reopened", "assigned", "scheduled"):
             sr.responded_at = sr.responded_at or utcnow()
-            _event(db, sr, "assigned", ctx.user_id, f"Work order {wo.number} assigned")
+            if sr.status != "assigned":
+                _event(db, sr, "assigned", ctx.user_id, f"Work order {wo.number} assigned")
+            _sr_assigned(db, sr, wo)
+            if data.scheduled_start:
+                _sr_scheduled(db, ctx.user_id, wo)
     audit(db, ctx, "work_order.assigned", "work_order", wo.id, project_id=wo.project_id,
           changes={"assignee_user_id": data.assignee_user_id, "vendor_id": data.vendor_id})
     return wo
@@ -784,6 +892,8 @@ def update_work_order(db: Session, ctx: AccessContext, wo_id: uuid.UUID, data: W
             _request_wo_approval(db, ctx, wo)
             if wo.status != "pending_approval":
                 wo.status = prev
+    if changes.get("scheduled_start"):
+        _sr_scheduled(db, ctx.user_id, wo)
     audit(db, ctx, "work_order.updated", "work_order", wo.id, project_id=wo.project_id,
           changes={k: str(v) for k, v in changes.items()})
     return wo
@@ -820,6 +930,16 @@ def _can_work(db: Session, ctx: AccessContext, wo: WorkOrder) -> bool:
     return wo.assignee_user_id == ctx.user_id or (wo.vendor_id is not None and wo.vendor_id in _vendor_ids(db, ctx.user_id))
 
 
+def _records_for_vendor(ctx: AccessContext, wo: WorkOrder) -> bool:
+    """Vendors have no login in this edition: a manager records their visit and completion. The visit code (which
+    proves an in-house technician is at the door) does not apply; the resident still confirms the fix."""
+    return wo.vendor_id is not None and wo.assignee_user_id is None and ctx.can_on("close_work_order", wo)
+
+
+def _for_vendor_note(db: Session, wo: WorkOrder) -> str:
+    return f"Recorded by the facility team for {assignee_label(db, wo) or 'the vendor'}"
+
+
 def _otp_hash(wo: WorkOrder, code: str) -> str:
     return sha256_hex(f"{wo.id}:{code}")
 
@@ -849,7 +969,8 @@ def start_work_order(db: Session, ctx: AccessContext, wo_id: uuid.UUID, data: St
         raise Forbidden()
     if wo.status not in ("assigned", "paused"):
         raise InvalidTransition(f"Cannot start a work order that is {wo.status}")
-    if wo.unit_id and wo.source == "request" and wo.visit_confirmed_at is None:
+    on_behalf = _records_for_vendor(ctx, wo)
+    if wo.unit_id and wo.source == "request" and wo.visit_confirmed_at is None and not on_behalf:
         hit("visit-otp-verify", str(wo.id), limit=10, window_seconds=3600)
         if not wo.visit_otp_hash:
             raise ValidationFailed("Send a visit code to the resident first")
@@ -862,11 +983,13 @@ def start_work_order(db: Session, ctx: AccessContext, wo_id: uuid.UUID, data: St
     wo.last_started_at = now
     if data.before_photo_ids:
         wo.before_photo_ids = list(wo.before_photo_ids or []) + data.before_photo_ids
-    _wo_event(db, wo, "in_progress", ctx.user_id)
+    _wo_event(db, wo, "in_progress", ctx.user_id, _for_vendor_note(db, wo) if on_behalf else None)
     if wo.service_request_id:
         sr = db.get(ServiceRequest, wo.service_request_id)
         if sr.status in ("acknowledged", "assigned", "scheduled", "reopened"):
             _event(db, sr, "in_progress", ctx.user_id, f"Work started on {wo.number}")
+            who = assignee_label(db, wo) or "The facility team"
+            _tell_raiser(db, sr, f"Ticket {sr.number}: work started", f"{who} has started on \u201c{sr.title}\u201d.")
     audit(db, ctx, "work_order.started", "work_order", wo.id, project_id=wo.project_id)
     return wo
 
@@ -894,7 +1017,8 @@ def complete_work_order(db: Session, ctx: AccessContext, wo_id: uuid.UUID, data:
         raise Forbidden()
     if wo.status not in ("in_progress", "paused"):
         raise InvalidTransition(f"Cannot complete a work order that is {wo.status}")
-    if wo.source == "request" and wo.unit_id and not data.after_photo_ids:
+    on_behalf = _records_for_vendor(ctx, wo)
+    if wo.source == "request" and wo.unit_id and not data.after_photo_ids and not on_behalf:
         raise ValidationFailed("An after photo is required for in-unit repairs")
     _accumulate(wo)
     wo.completed_at = utcnow()
@@ -906,7 +1030,8 @@ def complete_work_order(db: Session, ctx: AccessContext, wo_id: uuid.UUID, data:
     if data.checklist_results:
         done = {str(r.get("item")): bool(r.get("done")) for r in data.checklist_results}
         wo.checklist = [{**c, "done": done.get(c["item"], c.get("done", False))} for c in wo.checklist or []]
-    _wo_event(db, wo, "completed", ctx.user_id, data.completion_notes[:200])
+    _wo_event(db, wo, "completed", ctx.user_id,
+              f"{_for_vendor_note(db, wo)}: {data.completion_notes}"[:200] if on_behalf else data.completion_notes[:200])
     if wo.asset_id:
         from app.modules.property.assets_service import end_open_downtime
 
@@ -963,6 +1088,8 @@ def wo_out(db: Session, wo: WorkOrder) -> dict[str, Any]:
         o.asset_name = db.execute(select(Asset.name).where(Asset.id == wo.asset_id)).scalar_one_or_none()
     if wo.assignee_user_id:
         o.assignee_name = db.execute(select(User.full_name).where(User.id == wo.assignee_user_id)).scalar_one_or_none()
+    if wo.vendor_id:
+        o.vendor_name = db.execute(select(Vendor.name).where(Vendor.id == wo.vendor_id)).scalar_one_or_none()
     return o.model_dump(mode="json")
 
 

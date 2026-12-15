@@ -4,7 +4,7 @@
 
 A residential operations and living platform for the **post-handover** life of a real-estate project. It connects
 three primary groups — the **Owner** (developer / builder / FM firm), the **Manager** (property / facility / community
-manager) and the **Resident** — plus supporting operational staff (technicians, gate staff, concierge desk, vendors)
+manager) and the **Resident** — plus supporting operational staff (technicians, gate staff, concierge desk, vendor firms the manager assigns and tracks — vendors have no login in the Vedant edition)
 around one source of truth (PostgreSQL) and one intelligence layer (department AI agents + a central orchestrator).
 
 The product is generic: no client name, branding, project or business rule is hardcoded. Everything client-specific

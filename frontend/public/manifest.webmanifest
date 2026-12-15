@@ -1,9 +1,9 @@
 {
-  "name": "Above Residential",
-  "short_name": "Above",
+  "name": "Vedant Developers and Builders",
+  "short_name": "Vedant",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#1f3a5f",
+  "background_color": "#eceeea",
+  "theme_color": "#eceeea",
   "icons": []
 }
