@@ -5,6 +5,7 @@ import { humanize } from "@/lib/format";
 import { useAct } from "@/lib/mutate";
 import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, StatusBadge, Textarea } from "@/components/ui";
 import { Feedback } from "@/components/Feedback";
+import { PhotoInput } from "@/components/PhotoInput";
 
 function needsVisitCode(w: Row) {
   return Boolean(w.unit_id) && w.source === "request" && !w.visit_confirmed_at;
@@ -16,6 +17,8 @@ function Job({ w }: { w: Row }) {
   const [completing, setCompleting] = useState(false);
   const [notes, setNotes] = useState("");
   const [cost, setCost] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
+  const photoNeeded = Boolean(w.unit_id) && w.source === "request";
   const id = String(w.id);
   const s = String(w.status);
   return (
@@ -38,11 +41,14 @@ function Job({ w }: { w: Row }) {
       <div className="mt-2"><Feedback error={act.error} notice={act.notice} /></div>
       {completing && (
         <Modal open onClose={() => setCompleting(false)} title={`Complete ${String(w.number)}`}
-          footer={<Button disabled={notes.length < 3} loading={act.pending} onClick={() => act.run(async () => {
-            await post(`/work-orders/${id}/complete`, { completion_notes: notes, actual_cost: cost || null }); setCompleting(false);
+          footer={<Button disabled={notes.length < 3 || (photoNeeded && photos.length === 0)} loading={act.pending} onClick={() => act.run(async () => {
+            await post(`/work-orders/${id}/complete`, { completion_notes: notes, actual_cost: cost || null, after_photo_ids: photos }); setCompleting(false);
           }, "Completed. The resident will be asked to confirm.")}>Mark complete</Button>}>
           <Field label="What was done"><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
           <Field label="Actual cost (optional)"><Input type="number" min={0} step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
+          <PhotoInput label={photoNeeded ? "After photo (required for in-unit repairs)" : "Photos (optional)"}
+            unitId={w.unit_id ? String(w.unit_id) : null} projectId={String(w.project_id)} value={photos} onChange={setPhotos} />
+          <Feedback error={act.error} notice={null} />
         </Modal>
       )}
     </Card>

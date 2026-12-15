@@ -307,6 +307,12 @@ Living record of progress. Updated at the end of every phase.
   now hidden there); the concierge queue showed raw browser dates instead of the shared format; on phones the
   header badges fold into the subtitle line and table identifiers no longer break across lines.
 
+* **Technician after-photo fix (2026-12-15).** Technicians could not complete in-unit request jobs: the server
+  requires an after photo and the app had no way to attach one. The completion dialog now uploads photos
+  (`components/PhotoInput.tsx`, via `POST /attachments`) and keeps "Mark complete" disabled until one is attached
+  for in-unit jobs. Checked in the browser: start with the resident's visit code, button disabled without a
+  photo, enabled after the upload, job completes.
+
 ## Pending
 
 Nothing from the build plan. See Next steps for hardening beyond the requested scope.
