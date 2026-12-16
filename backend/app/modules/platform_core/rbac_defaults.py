@@ -153,12 +153,6 @@ ROLES: dict[str, dict] = {
             "view_collections", "view_reports", "access_ai_command_center", "view_approvals",
         },
     },
-    "technician": {
-        "name": "Technician / Maintenance Staff", "scope": "project", "shell": "technician",
-        "description": "Works assigned work orders",
-        "permissions": {"view_projects", "view_tickets", "update_work_order", "view_assets", "manage_inspections",
-                        "record_meter_readings", "view_community", "report_incident"},
-    },
     "security": {
         "name": "Security / Gate Staff", "scope": "project", "shell": "gate",
         "description": "Gate console operations",
@@ -206,6 +200,7 @@ for _key, _role in ROLES.items():
     unknown = set(_role["permissions"]) - _ALL
     assert not unknown, f"Role {_key} references unknown permissions {unknown}"
 
-#: Roles this edition does not offer. The facility manager triages requests and assigns vendors directly (vendors
-#: have no login); migration 0003 revokes any existing grants of these roles.
-RETIRED_ROLES = ("helpdesk", "vendor")
+#: Roles this edition does not offer. The facility manager triages requests and assigns each job to the in-house
+#: maintenance team or a vendor firm, and records the work itself: field staff and vendors have no login. Migrations
+#: 0003 (helpdesk, vendor) and 0004 (technician) revoke existing grants of these roles.
+RETIRED_ROLES = ("helpdesk", "vendor", "technician")

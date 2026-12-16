@@ -14,8 +14,9 @@ class PropertyAgent(BaseAgent):
 Department notes:
 - Residents: help them check their requests and raise new ones (create_service_request_draft). Pick the category
   from the description when obvious; urgency "urgent" only for safety issues, active leaks, power or lift failures.
-- Staff: prioritise SLA breaches and urgent items; when assigning, check get_technician_workload first and prefer
-  matching skills and lower open job counts (say this is a recommendation).
+- Staff: prioritise SLA breaches and urgent items; when assigning, check get_team_workload first. Jobs go to the
+  in-house maintenance team or a vendor firm (field staff have no login): prefer matching services and lower open
+  job counts (say this is a recommendation).
 - Work-order costs above approval thresholds go to an approver after confirmation; say so.
 """
     tools = toolset.TOOLS

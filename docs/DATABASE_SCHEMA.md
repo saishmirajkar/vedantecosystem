@@ -39,8 +39,8 @@ PostgreSQL 16 is the single source of truth. Models live in `backend/app/modules
 | `user_role_assignments` | user_id, role_id, scope_type, scope_id, **project_id (resolved)**, permission_limit (text[] nullable), source (manual/ownership/tenancy/household_member), source_id, is_active, starts_at, ends_at |
 | `refresh_tokens` | user_id, token_hash (unique), family_id, expires_at, revoked_at, replaced_by_id |
 | `otp_codes` | destination, code_hash, purpose, expires_at, attempts, consumed_at |
-| `staff_profiles` | user_id, project_id, staff_type (technician/security/concierge/provider; older rows may say helpdesk), skills (text[]), employee_code, vendor_id, service_provider_id |
-| `vendors` | name, contact_name, phone, email, services (text[] — replaces a separate `vendor_services` table), contract_status, kyc_status, rating, is_active |
+| `staff_profiles` | user_id, project_id, staff_type (security/concierge/provider; older rows may say technician or helpdesk), skills (text[]), employee_code, vendor_id, service_provider_id |
+| `vendors` | name, contact_name, phone, email, services (text[] — replaces a separate `vendor_services` table), contract_status, kyc_status, rating, is_active, is_in_house (the in-house maintenance team, created at setup) |
 
 ### 2.2 Occupancy
 

@@ -23,6 +23,7 @@ from app.modules.platform_core.models import (
 )
 from app.modules.platform_core.project_settings import ProjectSettings
 from app.modules.platform_core.schemas import OwnershipIn, RoleAssignmentIn
+from app.modules.platform_core.service import ensure_in_house_team
 
 PASSWORD = "Password123!"
 _PW_HASH: str | None = None
@@ -59,6 +60,23 @@ def tower_desk_role(db: Session) -> None:
     role = Role(key="tower_desk", name="Tower desk (custom)", description="Test-only custom role", is_system=False,
                 default_scope_type="tower", shell="manager")
     role.permissions = [RolePermission(permission_key=p) for p in TOWER_DESK_PERMISSIONS]
+    db.add(role)
+    db.flush()
+
+
+#: A client-defined field role (this edition ships no technician role: jobs go to the in-house team or a vendor and
+#: the manager records them). Clients can still create one through the roles API; it keeps the visit-code and
+#: after-photo checks covered for people who work their own jobs.
+FIELD_STAFF_PERMISSIONS = ("view_projects", "view_tickets", "update_work_order", "view_assets", "manage_inspections",
+                           "record_meter_readings", "view_community", "report_incident")
+
+
+def field_staff_role(db: Session) -> None:
+    from app.modules.platform_core.models import Role, RolePermission
+
+    role = Role(key="field_staff", name="Field staff (custom)", description="Test-only custom role", is_system=False,
+                default_scope_type="project", shell="technician")
+    role.permissions = [RolePermission(permission_key=p) for p in FIELD_STAFF_PERMISSIONS]
     db.add(role)
     db.flush()
 
@@ -116,11 +134,13 @@ def build_world(db: Session) -> SimpleNamespace:
     tower_desk_role(db)
     w.helpdesk_tb = make_user(db, "Tower B Desk", "desk.tb@example.com")
     grant(db, w.helpdesk_tb, "tower_desk", "tower", w.tb.id)
+    w.team = ensure_in_house_team(db)
+    field_staff_role(db)
     w.tech = make_user(db, "Tara Tech", "tech@example.com", "+919000000003")
-    grant(db, w.tech, "technician", "project", w.pa.id)
+    grant(db, w.tech, "field_staff", "project", w.pa.id)
     db.add(StaffProfile(user_id=w.tech.id, project_id=w.pa.id, staff_type="technician", skills=["plumbing"]))
     w.tech2 = make_user(db, "Tom Tech", "tech2@example.com")
-    grant(db, w.tech2, "technician", "project", w.pa.id)
+    grant(db, w.tech2, "field_staff", "project", w.pa.id)
     db.add(StaffProfile(user_id=w.tech2.id, project_id=w.pa.id, staff_type="technician", skills=["electrical"]))
     w.guard = make_user(db, "Gary Guard", "guard@example.com")
     grant(db, w.guard, "security", "project", w.pa.id)

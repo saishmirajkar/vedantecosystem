@@ -291,7 +291,7 @@ class UserCreate(BaseModel):
     role_key: str | None = None
     scope_type: Literal["company", "project", "tower", "unit"] | None = None
     scope_id: uuid.UUID | None = None
-    staff_type: Literal["technician", "security", "concierge", "provider"] | None = None
+    staff_type: Literal["security", "concierge", "provider"] | None = None
     vendor_id: uuid.UUID | None = None
     service_provider_id: uuid.UUID | None = None
     skills: list[str] = []
@@ -378,6 +378,7 @@ class VendorIn(BaseModel):
     kyc_status: Literal["pending", "verified", "rejected"] = "pending"
     rating: Decimal | None = Field(None, ge=0, le=5)
     is_active: bool = True
+    is_in_house: bool = False
 
 
 class VendorUpdate(BaseModel):
@@ -390,6 +391,7 @@ class VendorUpdate(BaseModel):
     kyc_status: Literal["pending", "verified", "rejected"] | None = None
     rating: Decimal | None = Field(None, ge=0, le=5)
     is_active: bool | None = None
+    is_in_house: bool | None = None
 
 
 class VendorOut(ORM):
@@ -403,6 +405,7 @@ class VendorOut(ORM):
     kyc_status: str
     rating: Decimal | None
     is_active: bool
+    is_in_house: bool
 
 
 class StaffOut(BaseModel):

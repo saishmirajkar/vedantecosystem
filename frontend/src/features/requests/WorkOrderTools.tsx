@@ -1,5 +1,5 @@
-/** Manager tools for work orders in this edition: assign an in-house technician or a vendor firm, and, because
- *  vendors have no login, record the vendor's visit time, start and completion on their behalf. */
+/** Manager tools for work orders in this edition: every job goes to the in-house maintenance team or a vendor firm.
+ *  Neither has a login, so the manager records the visit time, the start and the completion. */
 import { useState } from "react";
 import { patch, post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -12,16 +12,17 @@ import { PhotoInput } from "@/components/PhotoInput";
 
 export interface Assignee { assignee_user_id: string | null; vendor_id: string | null }
 
-/** Technicians and active vendors in one list. Values are "u:<user id>" or "v:<vendor id>". */
+interface Partner { vendor_id: string; name: string; kind: "in-house team" | "vendor"; services: string[]; open_jobs: number }
+
+/** The in-house team first, then active vendor firms, with open job counts. Values are "v:<id>". */
 export function useAssignees() {
   const { projectId } = useAuth();
-  const staff = useList<{ user_id: string; full_name: string; staff_type: string; open_jobs: number }>("staff", "/staff", { project_id: projectId });
-  const vendors = useList<{ id: string; name: string; services: string[] }>("vendors", "/vendors", { active_only: true });
-  const options = [
-    ...(staff.rows ?? []).filter((s) => s.staff_type === "technician")
-      .map((t) => ({ value: `u:${t.user_id}`, label: `${t.full_name} · technician (${t.open_jobs} open)` })),
-    ...(vendors.rows ?? []).map((v) => ({ value: `v:${v.id}`, label: `${v.name} · vendor${v.services.length ? ` (${v.services.join(", ")})` : ""}` })),
-  ];
+  const partners = useList<Partner>("assignees", `/projects/${projectId ?? ""}/work-order-assignees`, undefined, { enabled: Boolean(projectId) });
+  const options = (partners.rows ?? []).map((p) => ({
+    value: `v:${p.vendor_id}`,
+    label: p.kind === "in-house team" ? `${p.name} (${p.open_jobs} open)`
+      : `${p.name} · vendor${p.services.length ? `, ${p.services.join(", ")}` : ""} (${p.open_jobs} open)`,
+  }));
   return { options };
 }
 
@@ -31,10 +32,11 @@ export function parseAssignee(value: string): Assignee {
   return { assignee_user_id: null, vendor_id: null };
 }
 
-export const isVendorJob = (w: Row) => Boolean(w.vendor_id) && !w.assignee_user_id;
+/** Jobs the manager records: given to the in-house team or a vendor, not to a person with their own login. */
+export const isRecordedJob = (w: Row) => Boolean(w.vendor_id) && !w.assignee_user_id;
 
-/** Visit / started / done buttons for a vendor job, recorded by the manager. */
-export function VendorSteps({ w, onDone }: { w: Row; onDone?: () => void }) {
+/** Visit / started / finished buttons for a job the manager records. */
+export function JobSteps({ w, onDone }: { w: Row; onDone?: () => void }) {
   const act = useAct();
   const [visit, setVisit] = useState(false);
   const [day, setDay] = useState(todayISO(1));
@@ -47,21 +49,22 @@ export function VendorSteps({ w, onDone }: { w: Row; onDone?: () => void }) {
   const s = String(w.status);
   const run = (fn: () => Promise<unknown>, msg: string, close?: () => void) =>
     act.run(async () => { await fn(); close?.(); onDone?.(); }, msg);
-  if (!isVendorJob(w)) return null;
+  if (!isRecordedJob(w)) return null;
+  const who = String(w.vendor_name ?? (w.vendor_in_house ? "The in-house team" : "The vendor"));
   return (
     <div className="flex min-w-[11rem] flex-wrap items-center gap-1.5">
       {["assigned", "paused"].includes(s) && <>
         <Button size="sm" variant="secondary" onClick={() => setVisit(true)}>{w.scheduled_start ? "Change visit" : "Set visit"}</Button>
         <Button size="sm" variant="secondary" loading={act.pending}
-          onClick={() => run(() => post(`/work-orders/${id}/start`, {}), "Recorded: work started")}>Vendor started</Button>
+          onClick={() => run(() => post(`/work-orders/${id}/start`, {}), "Recorded: work started")}>Work started</Button>
       </>}
-      {s === "in_progress" && <Button size="sm" onClick={() => setDone(true)}>Vendor finished</Button>}
+      {s === "in_progress" && <Button size="sm" onClick={() => setDone(true)}>Work finished</Button>}
       {!visit && !done && (act.error || act.notice) && <div className="basis-full"><Feedback error={act.error} notice={act.notice} /></div>}
       {visit && (
         <Modal open onClose={() => setVisit(false)} title={`Visit for ${String(w.number)}`}
           footer={<Button loading={act.pending} onClick={() => run(() => patch(`/work-orders/${id}`, { scheduled_start: localDateTime(day, hhmm) }),
             "Visit time saved. The resident has been told.", () => setVisit(false))}>Save visit</Button>}>
-          <p className="text-sm text-slate-600">{String(w.vendor_name ?? "The vendor")} will visit. The resident sees this time on their request.</p>
+          <p className="text-sm text-slate-600">{who} will visit. The resident sees this time on their request.</p>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Date"><Input type="date" min={todayISO()} value={day} onChange={(e) => setDay(e.target.value)} /></Field>
             <Field label="Time"><Input type="time" value={hhmm} onChange={(e) => setHhmm(e.target.value)} /></Field>
@@ -70,13 +73,13 @@ export function VendorSteps({ w, onDone }: { w: Row; onDone?: () => void }) {
         </Modal>
       )}
       {done && (
-        <Modal open onClose={() => setDone(false)} title={`${String(w.number)}: vendor finished`}
+        <Modal open onClose={() => setDone(false)} title={`${String(w.number)}: work finished`}
           footer={<Button disabled={notes.length < 3} loading={act.pending} onClick={() => run(() => post(`/work-orders/${id}/complete`, {
             completion_notes: notes, actual_cost: cost || null, after_photo_ids: photos }), "Recorded. The resident will be asked to confirm the fix.", () => setDone(false))}>
             Record as done</Button>}>
-          <Field label="What the vendor did"><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
-          <Field label="Vendor's bill (optional)" hint="Not shown to residents."><Input type="number" min={0} step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
-          <PhotoInput label="Photos from the vendor (optional)" unitId={w.unit_id ? String(w.unit_id) : null}
+          <Field label="What was done"><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+          <Field label={w.vendor_in_house ? "Cost of materials (optional)" : "Vendor's bill (optional)"} hint="Not shown to residents."><Input type="number" min={0} step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
+          <PhotoInput label="Photos (optional)" unitId={w.unit_id ? String(w.unit_id) : null}
             projectId={String(w.project_id)} value={photos} onChange={setPhotos} />
           <Feedback error={act.error} notice={null} />
         </Modal>

@@ -15,7 +15,7 @@ def test_manager_cannot_grant_company_roles_or_foreign_projects(client, world):
     assert r.status_code == 403
     # Grant in another project: forbidden.
     r = client.post(f"/api/v1/users/{world.tech.id}/role-assignments", headers=h,
-                    json={"role_key": "technician", "scope_type": "project", "scope_id": str(world.pb.id)})
+                    json={"role_key": "security", "scope_type": "project", "scope_id": str(world.pb.id)})
     assert r.status_code == 403
     # Super-admin role at project scope includes permissions the manager lacks.
     r = client.post(f"/api/v1/users/{world.tech.id}/role-assignments", headers=h,
@@ -23,7 +23,7 @@ def test_manager_cannot_grant_company_roles_or_foreign_projects(client, world):
     assert r.status_code == 403
     # A role within the manager's powers in their project: allowed.
     r = client.post(f"/api/v1/users/{world.desk.id}/role-assignments", headers=h,
-                    json={"role_key": "technician", "scope_type": "project", "scope_id": str(world.pa.id)})
+                    json={"role_key": "security", "scope_type": "project", "scope_id": str(world.pa.id)})
     assert r.status_code == 201, r.text
 
 
@@ -35,8 +35,8 @@ def test_resident_cannot_assign_roles(client, world):
 
 def test_manager_creates_staff_user_with_invite(client, world):
     r = client.post("/api/v1/users", headers=headers(world.mgr_a), json={
-        "full_name": "New Tech", "email": "newtech@example.com", "role_key": "technician",
-        "scope_type": "project", "scope_id": str(world.pa.id), "staff_type": "technician", "skills": ["plumbing"]})
+        "full_name": "New Guard", "email": "newtech@example.com", "role_key": "security",
+        "scope_type": "project", "scope_id": str(world.pa.id), "staff_type": "security"})
     assert r.status_code == 201, r.text
     body = r.json()
     assert body["invite_link"] and "token=" in body["invite_link"]

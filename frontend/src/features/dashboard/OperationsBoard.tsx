@@ -154,7 +154,7 @@ export function OperationsBoard({ base }: { base: "/o" | "/m" }) {
                 footnote={breached > 0 ? "needs action" : "all on time"}>
                 <Figure value={String(breached)} size="sm" delay={0.35} />
               </SignalTile>
-              <SignalTile label="Open work orders" state={SIGNAL.stone} delay={0.3} footnote="with technicians">
+              <SignalTile label="Open work orders" state={SIGNAL.stone} delay={0.3} footnote="with the team and vendors">
                 <Figure value={String(num(t.open_work_orders))} size="sm" delay={0.4} />
               </SignalTile>
               <SignalTile label="Open incidents" state={num(t.open_incidents) > 0 ? SIGNAL.amber : SIGNAL.acid} delay={0.36}
@@ -330,7 +330,7 @@ export function OperationsBoard({ base }: { base: "/o" | "/m" }) {
               </SignalCard>
 
               <SignalCard background={MESH.clay} grain dark delay={0.18} className="min-h-[300px] md:col-span-5">
-                <CardHead kicker="Field work" title="Work orders" sub="Jobs handed to technicians and vendors."
+                <CardHead kicker="Field work" title="Work orders" sub="Jobs with the in-house team and vendors."
                   right={links.workOrders ? <CardLink to={links.workOrders} label="Work orders" /> : undefined} />
                 <div className="mt-5"><Figure value={String(num(t.open_work_orders))} unit="open" size="lg" delay={0.4} /></div>
                 <div className="mt-auto flex flex-wrap gap-1.5 pt-6">

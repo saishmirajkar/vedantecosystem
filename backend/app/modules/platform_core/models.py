@@ -246,6 +246,9 @@ class Vendor(IdMixin, TimestampMixin, AuthorMixin, Base):
     kyc_status: Mapped[str] = mapped_column(String(32), default="pending")
     rating: Mapped[Decimal | None] = mapped_column(Numeric(3, 2))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    #: The developer's / society's own maintenance team, listed with vendors so the manager assigns every job the same
+    #: way. Residents see it as the facility team rather than a service partner.
+    is_in_house: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
 
 class StaffProfile(IdMixin, TimestampMixin, Base):
@@ -254,7 +257,7 @@ class StaffProfile(IdMixin, TimestampMixin, Base):
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id"), index=True)
-    staff_type: Mapped[str] = mapped_column(String(32))  # technician | security | concierge | provider (older rows may say helpdesk)
+    staff_type: Mapped[str] = mapped_column(String(32))  # security | concierge | provider (older rows may say technician or helpdesk)
     skills: Mapped[list[str]] = mapped_column(ARRAY(String(64)), default=list)
     employee_code: Mapped[str | None] = mapped_column(String(64))
     vendor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("vendors.id"))

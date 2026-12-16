@@ -16,6 +16,7 @@ from app.modules.community.models import CommunityIncident, EventRsvp, Notice, P
 from app.modules.concierge.models import ConciergeRequest
 from app.modules.essential_services.models import ServiceOrder, ServiceSubscription, SubscriptionPause
 from app.modules.household.models import DomesticStaffUnitLink, HouseholdReminder
+from app.modules.platform_core.models import Vendor
 from app.modules.platform_core.service import project_timezone
 from app.modules.property.models import ServiceRequest, WorkOrder
 from app.orchestrator import approval_manager
@@ -187,20 +188,23 @@ def test_community_and_property_drafts(client, db, world):
     sr = confirm(db, world.res_a1, draft(db, world.res_a1, "property", "create_service_request_draft", {
         "title": "Tap leaking", "description": "Bathroom tap is leaking", "category_code": "plumbing"}))
     number = db.get(ServiceRequest, sr.result_entity_id).number
-    wl = run(db, m, "property", "get_technician_workload")
-    assert wl.ok and wl.label == "calculated"
+    wl = run(db, m, "property", "get_team_workload")
+    assert wl.ok and wl.label == "calculated" and wl.data[0]["kind"] == "in-house team"
+    vendor = Vendor(name="Shree Plumbing Works", services=["plumbing"])
+    db.add(vendor)
+    db.flush()
     wo = confirm(db, m, draft(db, m, "property", "create_work_order_draft", {
         "title": "Replace tap washer", "service_request_reference": number,
-        "assignee_user_id": str(world.tech.id)}))
+        "vendor_id": str(world.team.id)}))
     w = db.get(WorkOrder, wo.result_entity_id)
-    assert w.assignee_user_id == world.tech.id and w.service_request_id == sr.result_entity_id
+    assert w.vendor_id == world.team.id and w.service_request_id == sr.result_entity_id
     confirm(db, m, draft(db, m, "property", "reassign_work_order_draft", {
-        "work_order_reference": w.number, "assignee_user_id": str(world.tech2.id)}))
+        "work_order_reference": w.number, "vendor_id": str(vendor.id)}))
     db.refresh(w)
-    assert w.assignee_user_id == world.tech2.id
+    assert w.vendor_id == vendor.id and w.assignee_user_id is None
     # a manager of another project cannot draft against this work order
     other = run(db, world.mgr_b, "property", "reassign_work_order_draft", {
-        "work_order_reference": w.number, "assignee_user_id": str(world.tech.id)})
+        "work_order_reference": w.number, "vendor_id": str(world.team.id)})
     assert not other.ok and "Not found" in other.error
 
 

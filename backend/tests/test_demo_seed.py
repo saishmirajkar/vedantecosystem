@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 
 from app.modules.billing.models import Invoice, Payment
 from app.modules.platform_core.models import Unit, User
-from app.modules.property.models import ServiceRequest
+from app.modules.property.models import ServiceRequest, WorkOrder
 from app.seed.demo import SeedError, seed
 from tests.factories import headers
 
@@ -18,9 +18,12 @@ def test_demo_seed_small(client, db):
     assert db.execute(select(func.count()).select_from(ServiceRequest)).scalar_one() > 10
     emails = set(db.execute(select(User.email)).scalars())
     assert all(e.endswith("@example.com") for e in emails if e)
-    for login in ("owner", "manager", "resident", "tenant", "tech", "gate", "desk"):
+    for login in ("owner", "manager", "resident", "tenant", "gate", "desk"):
         r = client.post("/api/v1/auth/login", json={"identifier": f"{login}@example.com", "password": "DemoResidency#2026"})
         assert r.status_code == 200, (login, r.text)
+    # Vedant edition: no technician login; every job sits with the in-house team or a vendor firm.
+    assert db.execute(select(User.id).where(User.email == "tech@example.com")).first() is None
+    assert db.execute(select(func.count()).select_from(WorkOrder).where(WorkOrder.vendor_id.is_(None))).scalar_one() == 0
     resident = db.execute(select(User).where(User.email == "resident@example.com")).scalar_one()
     dues = client.get("/api/v1/billing/dues", headers=headers(resident),
                       params={"unit_id": str(db.execute(select(Unit.id).where(Unit.unit_number == "A-0101")).scalar_one())}).json()

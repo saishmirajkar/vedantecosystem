@@ -293,7 +293,8 @@ def _tell_raiser(db: Session, sr: ServiceRequest, title: str, body: str) -> None
 
 
 def assignee_label(db: Session, wo: WorkOrder) -> str | None:
-    """What a resident is told about who is coming: the vendor firm, or the technician's first name only."""
+    """What a resident is told about who is coming: the in-house maintenance team or the vendor firm (or, for a
+    client-defined field role with a login, that person's first name only)."""
     if wo.vendor_id:
         v = db.get(Vendor, wo.vendor_id)
         return v.name if v else None
@@ -626,7 +627,7 @@ def sr_progress(db: Session, sr: ServiceRequest) -> dict[str, Any]:
     return {
         "state": sr.status,
         "steps": steps,
-        "assignee": {"kind": "vendor" if wo.vendor_id else "team", "name": name, "visit_at": wo.scheduled_start,
+        "assignee": {"kind": "vendor" if wo.vendor_id and not _in_house(db, wo) else "team", "name": name, "visit_at": wo.scheduled_start,
                      "work_status": wo.status} if wo and name else None,
         "history": history,
     }
@@ -930,13 +931,22 @@ def _can_work(db: Session, ctx: AccessContext, wo: WorkOrder) -> bool:
     return wo.assignee_user_id == ctx.user_id or (wo.vendor_id is not None and wo.vendor_id in _vendor_ids(db, ctx.user_id))
 
 
+def _in_house(db: Session, wo: WorkOrder) -> bool:
+    if not wo.vendor_id:
+        return False
+    return bool(db.execute(select(Vendor.is_in_house).where(Vendor.id == wo.vendor_id)).scalar_one_or_none())
+
+
 def _records_for_vendor(ctx: AccessContext, wo: WorkOrder) -> bool:
-    """Vendors have no login in this edition: a manager records their visit and completion. The visit code (which
-    proves an in-house technician is at the door) does not apply; the resident still confirms the fix."""
+    """Field staff and vendors have no login in this edition: the manager records the visit, start and completion of
+    jobs given to the in-house team or a vendor firm. The visit code (which proves a logged-in field worker is at the
+    door) and the after photo do not apply; the resident still confirms the fix."""
     return wo.vendor_id is not None and wo.assignee_user_id is None and ctx.can_on("close_work_order", wo)
 
 
 def _for_vendor_note(db: Session, wo: WorkOrder) -> str:
+    if _in_house(db, wo):
+        return "Recorded by the facility team"
     return f"Recorded by the facility team for {assignee_label(db, wo) or 'the vendor'}"
 
 
@@ -957,7 +967,7 @@ def send_visit_otp(db: Session, ctx: AccessContext, wo_id: uuid.UUID) -> dict[st
     code = random_numeric_code(4)
     wo.visit_otp_hash = _otp_hash(wo, code)
     notify(db, unit_residents(db, wo.unit_id, "view_tickets"), title=f"Visit code for {wo.number}: {code}",
-           body=f"Share this code with the technician only when they are at your door ({wo.title}).",
+           body=f"Share this code with the maintenance person only when they are at your door ({wo.title}).",
            category="work_order", project_id=wo.project_id, priority="urgent", entity_type="work_order",
            entity_id=wo.id)
     return {"sent": True, "expires_in_minutes": 60}
@@ -1089,8 +1099,22 @@ def wo_out(db: Session, wo: WorkOrder) -> dict[str, Any]:
     if wo.assignee_user_id:
         o.assignee_name = db.execute(select(User.full_name).where(User.id == wo.assignee_user_id)).scalar_one_or_none()
     if wo.vendor_id:
-        o.vendor_name = db.execute(select(Vendor.name).where(Vendor.id == wo.vendor_id)).scalar_one_or_none()
+        v = db.execute(select(Vendor.name, Vendor.is_in_house).where(Vendor.id == wo.vendor_id)).one_or_none()
+        if v:
+            o.vendor_name, o.vendor_in_house = v.name, v.is_in_house
     return o.model_dump(mode="json")
+
+
+def partner_workload(db: Session, project_id: uuid.UUID) -> list[dict[str, Any]]:
+    """Who jobs can go to: the in-house maintenance team first, then active vendor firms, with open job counts."""
+    open_jobs = (select(WorkOrder.vendor_id, func.count().label("n")).where(
+        WorkOrder.project_id == project_id, WorkOrder.status.in_(WO_ACTIVE), WorkOrder.vendor_id.is_not(None))
+        .group_by(WorkOrder.vendor_id).subquery())
+    rows = db.execute(select(Vendor, func.coalesce(open_jobs.c.n, 0)).outerjoin(
+        open_jobs, open_jobs.c.vendor_id == Vendor.id).where(Vendor.is_active.is_(True))
+        .order_by(Vendor.is_in_house.desc(), Vendor.name)).all()
+    return [{"vendor_id": v.id, "name": v.name, "kind": "in-house team" if v.is_in_house else "vendor",
+             "services": v.services, "open_jobs": n} for v, n in rows]
 
 
 def list_work_orders(db: Session, ctx: AccessContext, *, project_id=None, status=None, assignee_id=None,

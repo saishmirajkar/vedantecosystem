@@ -131,8 +131,6 @@ def _staff(c: Ctx) -> None:
     people = [
         ("owner", "Olivia Developer", "owner", "company", None, None, []),
         ("manager", "Manish Facility", "facility_manager", "project", c.project_id, None, []),
-        ("tech", "Tarun Technician", "technician", "project", c.project_id, "technician", ["plumbing", "carpentry", "civil"]),
-        ("tech2", "Esha Electrician", "technician", "project", c.project_id, "technician", ["electrical", "hvac", "intercom"]),
         ("gate", "Gopal Gate", "security", "project", c.project_id, "security", []),
         ("desk", "Dina Concierge", "concierge_staff", "project", c.project_id, "concierge", []),
     ]
@@ -236,6 +234,8 @@ def _property_ops(c: Ctx) -> None:
                                          "title": "Lift comprehensive AMC", "start_date": str(c.today - timedelta(days=345)),
                                          "end_date": str(c.today + timedelta(days=20)), "contract_value": "540000",
                                          "renewal_reminder_days": 30})
+    team = c.call("GET", f"/projects/{c.project_id}/work-order-assignees", m)[0]  # in-house team, created at setup
+    team["id"] = team["vendor_id"]
     assets = []
     for code, tower_id in c.towers.items():
         for n in (1, 2):
@@ -252,9 +252,10 @@ def _property_ops(c: Ctx) -> None:
                                             "frequency": "monthly" if lift else "weekly",
                                             "next_due_date": str(c.today + timedelta(days=c.rng.randint(-3, 12))),
                                             "checklist": ["Visual inspection", "Safety checks", "Log readings"],
-                                            "default_assignee_id": str(c.users["tech2" if lift else "tech"].id)})
+                                            "default_vendor_id": lift_vendor["id"] if lift else team["id"]})
 
-    # Vendors have no login in this edition: the manager assigns them and records their progress.
+    # Field staff and vendors have no login in this edition: the manager gives each job to the in-house team or a
+    # vendor firm and records the progress.
     vendors = {cat: c.call("POST", "/vendors", m, {"name": name, "services": [cat], "phone": phone})
                for cat, name, phone in [("plumbing", "Shree Sai Plumbing Works", "+910000000301"),
                                         ("hvac", "CoolBreeze AC Services", "+910000000302"),
@@ -280,11 +281,9 @@ def _property_ops(c: Ctx) -> None:
         c.call("POST", f"/service-requests/{sr['id']}/transition", m, {"action": "acknowledge"})
         if fate in ("assigned", "resolved", "closed"):
             vendor = vendors.get(sr["category_code"]) if c.rng.random() < 0.5 else None
-            techs = [] if vendor else c.call("GET", f"/service-requests/{sr['id']}/technicians", m)
             wo = c.call("POST", "/work-orders", m, {"service_request_id": sr["id"], "title": f"Attend: {sr['title']}",
-                                                    "assignee_user_id": techs[0]["user_id"] if techs else None,
-                                                    "vendor_id": vendor["id"] if vendor else None, "estimated_cost": "0"})
-            if vendor and fate == "assigned" and c.rng.random() < 0.6:
+                                                    "vendor_id": (vendor or team)["id"], "estimated_cost": "0"})
+            if fate == "assigned" and c.rng.random() < 0.6:
                 c.call("PATCH", f"/work-orders/{wo['id']}", m, {"scheduled_start": _visit(c, c.rng.randint(1, 3))})
         if fate in ("resolved", "closed"):
             c.call("POST", f"/service-requests/{sr['id']}/transition", m, {"action": "resolve", "note": "Fixed on site."})
@@ -595,7 +594,7 @@ def main() -> int:
         print(f"  - {line}")
     print("\nLogins (password: the DEMO_PASSWORD you set, default shown in README):")
     for role, email in [("Owner", "owner@example.com"), ("Manager", "manager@example.com"), ("Resident", "resident@example.com"),
-                        ("Tenant", "tenant@example.com"), ("Technician", "tech@example.com"), ("Gate", "gate@example.com"),
+                        ("Tenant", "tenant@example.com"), ("Gate", "gate@example.com"),
                         ("Concierge desk", "desk@example.com"), ("Super admin", "admin@example.com")]:
         print(f"  {role:15} {email}")
     if not get_settings().demo_mode:

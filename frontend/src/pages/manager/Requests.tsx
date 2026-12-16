@@ -7,7 +7,7 @@ import { useAct } from "@/lib/mutate";
 import { Badge, Button, Card, DataTable, Field, Input, Modal, PageHeader, Select, StatusBadge, Textarea } from "@/components/ui";
 import { Feedback } from "@/components/Feedback";
 import { RequestProgress, type Progress } from "@/features/requests/Progress";
-import { parseAssignee, useAssignees, VendorSteps } from "@/features/requests/WorkOrderTools";
+import { JobSteps, parseAssignee, useAssignees } from "@/features/requests/WorkOrderTools";
 
 // Mirrors the server's transition rules; the server re-checks every action. "Hold" needs a note.
 const NEXT: Record<string, string[]> = {
@@ -18,9 +18,7 @@ const NEXT: Record<string, string[]> = {
 
 function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const sr = useGet<Row & { comments: Row[]; work_orders: Row[]; progress: Progress }>("sr", `/service-requests/${id}`);
-  const techs = useList<{ user_id: string; name: string; open_jobs: number; skill_match: boolean }>("techs", `/service-requests/${id}/technicians`);
-  const { options: everyone } = useAssignees();
-  const vendorOptions = everyone.filter((o) => o.value.startsWith("v:"));
+  const { options: assignees } = useAssignees();
   const act = useAct();
   const [note, setNote] = useState("");
   const [internal, setInternal] = useState(true);
@@ -47,13 +45,12 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
           <DataTable rows={d.work_orders} empty="No work orders yet." columns={[{ key: "number", label: "WO" },
             { key: "assignee_name", label: "Assigned to", render: (w) => String(w.vendor_name ?? w.assignee_name ?? "—") },
             { key: "status", label: "Status" },
-            { key: "x", label: "", render: (w) => <div className="flex flex-wrap gap-1"><VendorSteps w={w} /></div> }]} />
+            { key: "x", label: "", render: (w) => <div className="flex flex-wrap gap-1"><JobSteps w={w} /></div> }]} />
           {!["resolved", "closed", "cancelled"].includes(String(d.status)) && (
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
               <Input placeholder="Work to do" value={wo.title} onChange={(e) => setWo({ ...wo, title: e.target.value })} />
-              <Select value={wo.assignee} placeholder="Assign technician or vendor" onChange={(e) => setWo({ ...wo, assignee: e.target.value })}
-                options={[...(techs.rows ?? []).map((t) => ({ value: `u:${t.user_id}`, label: `${t.name}${t.skill_match ? " ★" : ""} · technician (${t.open_jobs} open)` })),
-                  ...vendorOptions]} />
+              <Select value={wo.assignee} placeholder="In-house team or vendor" onChange={(e) => setWo({ ...wo, assignee: e.target.value })}
+                options={assignees} />
               <Input type="number" min={0} placeholder="Estimated cost" value={wo.estimated_cost} onChange={(e) => setWo({ ...wo, estimated_cost: e.target.value })} />
               <Button size="sm" disabled={!wo.title} className="sm:col-span-3" onClick={() => act.run(async () => {
                 const r = await post<Row>("/work-orders", { service_request_id: id, title: wo.title, ...parseAssignee(wo.assignee), estimated_cost: wo.estimated_cost || "0" }, true);

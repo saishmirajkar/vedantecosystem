@@ -116,9 +116,25 @@ def setup_initialize(db: Session, data: SetupIn) -> tuple[Company, User]:
     db.add(admin)
     db.flush()
     db.add(UserRoleAssignment(user_id=admin.id, role_id=role_by_key(db, "super_admin").id, scope_type="company"))
+    ensure_in_house_team(db)
     audit(db, None, "setup.initialized", "company", company.id, actor_type="system")
     db.flush()
     return company, admin
+
+
+#: Name of the maintenance team record created at setup. Field staff have no login in this edition: jobs go to this
+#: team or to a vendor firm, and the facility manager records the work.
+IN_HOUSE_TEAM = "In-house maintenance team"
+IN_HOUSE_SERVICES = ["plumbing", "electrical", "carpentry", "civil", "painting", "housekeeping"]
+
+
+def ensure_in_house_team(db: Session) -> Vendor:
+    team = db.execute(select(Vendor).where(Vendor.is_in_house.is_(True)).order_by(Vendor.created_at)).scalars().first()
+    if team is None:
+        team = Vendor(name=IN_HOUSE_TEAM, services=list(IN_HOUSE_SERVICES), kyc_status="verified", is_in_house=True)
+        db.add(team)
+        db.flush()
+    return team
 
 
 def update_company(db: Session, ctx: AccessContext, data: CompanyUpdate) -> Company:

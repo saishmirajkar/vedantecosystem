@@ -13,9 +13,10 @@ from sqlalchemy import func, or_, select
 from app.ai_tools.actions import ActionSpec, Executed, Prepared, create_draft, register_action
 from app.ai_tools.base import AITool, ToolContext, ToolKind, ToolResult, metric_card, record_card, table_card
 from app.ai_tools.common import NoInput, StrictIn, pick, resolve_ref, today_for
+from app.core.errors import ValidationFailed
 from app.core.scope import AccessContext
 from app.core.utils import utcnow
-from app.modules.platform_core.models import User
+from app.modules.platform_core.models import User, Vendor
 from app.modules.property import service as svc
 from app.modules.property.models import AmcContract, Asset, DefectRecord, PmSchedule, ServiceRequest, WorkOrder
 from app.modules.property.schemas import AssignIn, ServiceRequestIn, WorkOrderIn
@@ -103,7 +104,7 @@ def get_sla_breaches(tctx: ToolContext, a: NoInput) -> ToolResult:
 
 
 class WorkOrdersIn(StrictIn):
-    assigned_to_me: bool = Field(False, description="Only jobs assigned to the user (technicians/vendors)")
+    assigned_to_me: bool = Field(False, description="Only jobs assigned to the user personally")
 
 
 def get_open_work_orders(tctx: ToolContext, a: WorkOrdersIn) -> ToolResult:
@@ -118,14 +119,14 @@ def get_open_work_orders(tctx: ToolContext, a: WorkOrdersIn) -> ToolResult:
                       cards=[table_card("Active work orders", rows, WO_COLS, link="/work-orders")])
 
 
-def get_technician_workload(tctx: ToolContext, a: NoInput) -> ToolResult:
+def get_team_workload(tctx: ToolContext, a: NoInput) -> ToolResult:
     project = tctx.project("assign_work_order")
-    rows = svc.suggest_technicians(tctx.db, project.id, None, limit=50)
-    rows = [{"user_id": str(r["user_id"]), "name": r["name"], "skills": r["skills"], "open_jobs": r["open_jobs"]}
-            for r in rows]
-    return ToolResult(ok=True, label="calculated", summary=f"{len(rows)} technicians in {project.name}", data=rows,
-                      cards=[table_card(f"Technician workload · {project.name}", rows, ["name", "skills", "open_jobs"],
-                                        label="calculated")])
+    rows = [{"vendor_id": str(r["vendor_id"]), "name": r["name"], "kind": r["kind"],
+             "services": ", ".join(r["services"]), "open_jobs": r["open_jobs"]}
+            for r in svc.partner_workload(tctx.db, project.id)]
+    return ToolResult(ok=True, label="calculated", summary=f"In-house team and {len(rows) - 1} vendors", data=rows,
+                      cards=[table_card(f"Who can take jobs · {project.name}", rows,
+                                        ["name", "kind", "services", "open_jobs"], label="calculated")])
 
 
 class AssetSearchIn(StrictIn):
@@ -272,7 +273,7 @@ class WoDraftIn(StrictIn):
     scope: str | None = Field(None, max_length=2000)
     priority: Literal["low", "medium", "high", "urgent"] | None = None
     estimated_cost: Decimal = Field(Decimal("0"), ge=0)
-    assignee_user_id: uuid.UUID | None = Field(None, description="Technician user_id from get_technician_workload")
+    vendor_id: uuid.UUID | None = Field(None, description="In-house team or vendor id from get_team_workload")
 
 
 def _prepare_wo(db, ctx: AccessContext, p: dict[str, Any]) -> Prepared:
@@ -285,7 +286,8 @@ def _prepare_wo(db, ctx: AccessContext, p: dict[str, Any]) -> Prepared:
     ctx.require("assign_work_order", project_id=project_id, tower_id=tower_id, unit_id=unit_id,
                 visible_perm="view_tickets")
     level = svc._approval_level(db, project_id, data.estimated_cost)
-    assignee = db.get(User, data.assignee_user_id).full_name if data.assignee_user_id else None
+    assignee = (db.get(Vendor, data.vendor_id).name if data.vendor_id and db.get(Vendor, data.vendor_id)
+                else db.get(User, data.assignee_user_id).full_name if data.assignee_user_id else None)
     preview = {"title": data.title, "for_request": ref, "priority": data.priority, "estimated_cost":
                data.estimated_cost, "assignee": assignee,
                "approval": f"needs {level} approval" if level else "within your limit"}
@@ -303,7 +305,7 @@ def _execute_wo(db, ctx: AccessContext, p: dict[str, Any]) -> Executed:
 
 def create_work_order_draft(tctx: ToolContext, a: WoDraftIn) -> ToolResult:
     params: dict[str, Any] = {"title": a.title, "scope": a.scope, "priority": a.priority,
-                              "estimated_cost": a.estimated_cost, "assignee_user_id": a.assignee_user_id}
+                              "estimated_cost": a.estimated_cost, "vendor_id": a.vendor_id}
     if a.service_request_reference:
         params["service_request_id"] = resolve_ref(tctx.db, ServiceRequest, a.service_request_reference,
                                                    number_col=ServiceRequest.number)
@@ -314,23 +316,25 @@ def create_work_order_draft(tctx: ToolContext, a: WoDraftIn) -> ToolResult:
 
 class ReassignIn(StrictIn):
     work_order_reference: str = Field(description="Work order number (e.g. WO-ALPHA-000003) or id")
-    assignee_user_id: uuid.UUID = Field(description="Technician user_id from get_technician_workload")
+    vendor_id: uuid.UUID = Field(description="In-house team or vendor id from get_team_workload")
 
 
 def _prepare_reassign(db, ctx: AccessContext, p: dict[str, Any]) -> Prepared:
     wo = svc.get_wo(db, ctx, uuid.UUID(p["work_order_id"]))
     ctx.require_on("assign_work_order", wo, visible_perm="view_tickets")
-    data = AssignIn.model_validate({"assignee_user_id": p["assignee_user_id"]})
-    user = db.get(User, data.assignee_user_id)
-    name = user.full_name if user else "unknown user"
-    return Prepared(params={"work_order_id": str(wo.id), "assignee_user_id": str(data.assignee_user_id)},
+    data = AssignIn.model_validate({"vendor_id": p["vendor_id"]})
+    vendor = db.get(Vendor, data.vendor_id)
+    if vendor is None or not vendor.is_active:
+        raise ValidationFailed("Unknown or inactive team or vendor")
+    name = vendor.name
+    return Prepared(params={"work_order_id": str(wo.id), "vendor_id": str(data.vendor_id)},
                     summary=f"Reassign {wo.number} to {name}",
                     preview={"work_order": wo.number, "title": wo.title, "status": wo.status, "new_assignee": name})
 
 
 def _execute_reassign(db, ctx: AccessContext, p: dict[str, Any]) -> Executed:
     wo = svc.assign_work_order(db, ctx, uuid.UUID(p["work_order_id"]),
-                               AssignIn(assignee_user_id=uuid.UUID(p["assignee_user_id"])))
+                               AssignIn(vendor_id=uuid.UUID(p["vendor_id"])))
     return Executed("work_order", wo.id, {"number": wo.number, "status": wo.status},
                     message=f"{wo.number} reassigned")
 
@@ -338,7 +342,7 @@ def _execute_reassign(db, ctx: AccessContext, p: dict[str, Any]) -> Executed:
 def reassign_work_order_draft(tctx: ToolContext, a: ReassignIn) -> ToolResult:
     wo_id = resolve_ref(tctx.db, WorkOrder, a.work_order_reference, number_col=WorkOrder.number)
     return create_draft(tctx, "property.reassign_work_order",
-                        {"work_order_id": str(wo_id), "assignee_user_id": str(a.assignee_user_id)})
+                        {"work_order_id": str(wo_id), "vendor_id": str(a.vendor_id)})
 
 
 register_action(ActionSpec("property.create_service_request", "property", "create_ticket", "Raise service request",
@@ -361,9 +365,9 @@ TOOLS: list[AITool] = [
            "manage_tickets", NoInput, get_sla_breaches, ("sla", "breach", "overdue", "escalat")),
     AITool("get_open_work_orders", "Active work orders in scope, or only the user's own assigned jobs.", R,
            "update_work_order", WorkOrdersIn, get_open_work_orders, ("work order", "job", "jobs")),
-    AITool("get_technician_workload", "Technicians in the project with skills and open job counts (use to pick an "
-           "assignee).", R, "assign_work_order", NoInput, get_technician_workload,
-           ("technician", "workload", "staff load")),
+    AITool("get_team_workload", "The in-house maintenance team and vendor firms with services and open job counts "
+           "(use to pick who a job goes to).", R, "assign_work_order", NoInput, get_team_workload,
+           ("technician", "workload", "staff load", "vendor", "in-house", "team")),
     AITool("get_asset_details", "Find assets by code or name with status, criticality, warranty and open work "
            "orders.", R, "view_assets", AssetSearchIn, get_asset_details),
     AITool("get_upcoming_pm_schedules", "Preventive maintenance schedules due within N days, including overdue.", R,
@@ -381,6 +385,7 @@ TOOLS: list[AITool] = [
     AITool("create_work_order_draft", "Prepare a work order (optionally for a service request, optionally assigned). "
            "DRAFT only; approval thresholds apply on confirmation.", D, "assign_work_order", WoDraftIn,
            create_work_order_draft),
-    AITool("reassign_work_order_draft", "Prepare reassignment of a work order to another technician. DRAFT only.", D,
+    AITool("reassign_work_order_draft", "Prepare reassignment of a work order to the in-house team or another vendor. "
+           "DRAFT only.", D,
            "assign_work_order", ReassignIn, reassign_work_order_draft),
 ]

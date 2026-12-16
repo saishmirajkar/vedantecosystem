@@ -161,6 +161,13 @@ def suggest_technicians(sr_id: uuid.UUID, ctx: AccessContext = Depends(get_ctx),
     return service.suggest_technicians(db, sr.project_id, sr.category.code)
 
 
+@router.get("/projects/{project_id}/work-order-assignees")
+def work_order_assignees(project_id: uuid.UUID, ctx: AccessContext = Depends(get_ctx), db: Session = Depends(get_db)):
+    """The in-house maintenance team and active vendor firms, with their open job counts in the project."""
+    ctx.require("assign_work_order", project_id=project_id)
+    return service.partner_workload(db, project_id)
+
+
 # ------------------------------------------------------------------ work orders
 @router.get("/work-orders")
 def list_work_orders(project_id: uuid.UUID | None = None, status: str | None = None,

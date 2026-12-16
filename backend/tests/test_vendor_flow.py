@@ -1,5 +1,6 @@
-"""Vedant edition: no helpdesk or vendor logins. The manager assigns a vendor and records its progress; the resident
-follows the request through a progress view that never shows costs, internal notes or staff contact details."""
+"""Vedant edition: no helpdesk, vendor or technician logins. The manager gives each job to the in-house maintenance
+team or a vendor firm and records its progress; the resident follows the request through a progress view that never
+shows costs, internal notes or staff contact details."""
 
 from __future__ import annotations
 
@@ -28,10 +29,11 @@ def _titles(db, user):
 def test_retired_roles_are_not_offered(client, world):
     for key in RETIRED_ROLES:
         assert key not in ROLES
-    r = client.post("/api/v1/users", headers=headers(world.admin), json={
-        "full_name": "Hema Desk", "email": "hema@example.com", "send_invite": False, "role_key": "helpdesk",
-        "scope_type": "project", "scope_id": str(world.pa.id)})
-    assert r.status_code == 422
+    for i, key in enumerate(("helpdesk", "technician")):
+        r = client.post("/api/v1/users", headers=headers(world.admin), json={
+            "full_name": "Hema Desk", "email": f"hema{i}@example.com", "send_invite": False, "role_key": key,
+            "scope_type": "project", "scope_id": str(world.pa.id)})
+        assert r.status_code == 422, key
 
 
 def test_manager_runs_a_vendor_job_and_the_resident_follows_it(client, db, world):
@@ -95,14 +97,43 @@ def test_manager_runs_a_vendor_job_and_the_resident_follows_it(client, db, world
     assert p["history"][-1]["text"] == "Confirmed fixed, rated 5 of 5"
 
 
-def test_in_house_technician_is_named_by_first_name_and_still_needs_the_visit_code(client, world):
+def test_in_house_team_job_is_recorded_by_the_manager(client, db, world):
+    sr = raise_ticket(client, world.res_a1, world.ua1)
+    m = headers(world.mgr_a)
+    choices = client.get(f"/api/v1/projects/{world.pa.id}/work-order-assignees", headers=m).json()
+    assert choices[0]["vendor_id"] == str(world.team.id) and choices[0]["kind"] == "in-house team"
+    wo = client.post("/api/v1/work-orders", headers=m, json={
+        "service_request_id": sr["id"], "title": "Fix tap", "vendor_id": str(world.team.id)}).json()
+    assert wo["vendor_in_house"] is True and wo["vendor_name"] == "In-house maintenance team"
+    p = client.get(f"/api/v1/service-requests/{sr['id']}", headers=headers(world.res_a1)).json()["progress"]
+    assert p["assignee"] == {"kind": "team", "name": "In-house maintenance team", "visit_at": None,
+                             "work_status": "assigned"}
+    # No visit code and no photo: nobody from the team logs in, the manager records the work.
+    assert client.post(f"/api/v1/work-orders/{wo['id']}/start", headers=m, json={}).status_code == 200
+    r = client.post(f"/api/v1/work-orders/{wo['id']}/complete", headers=m, json={"completion_notes": "Washer replaced"})
+    assert r.status_code == 200, r.text
+    d = client.get(f"/api/v1/service-requests/{sr['id']}", headers=headers(world.res_a1)).json()
+    assert d["status"] == "resolved"
+    events = client.get(f"/api/v1/work-orders/{wo['id']}", headers=m).json()
+    assert "Recorded by the facility team" in str(events)
+    assert "Ticket " + sr["number"] + ": work started" in _titles(db, world.res_a1)
+
+
+def test_assignee_list_is_for_the_project_manager_only(client, world):
+    url = f"/api/v1/projects/{world.pa.id}/work-order-assignees"
+    assert client.get(url, headers=headers(world.res_a1)).status_code in (403, 404)
+    assert client.get(url, headers=headers(world.mgr_b)).status_code in (403, 404)
+
+
+def test_a_client_defined_field_role_still_needs_the_visit_code(client, world):
+    """Clients may define their own field role (no default one ships). A job given to such a person keeps the
+    visit-code and photo checks, and residents see the first name only."""
     sr = raise_ticket(client, world.res_a1, world.ua1)
     r = client.post("/api/v1/work-orders", headers=headers(world.mgr_a), json={
         "service_request_id": sr["id"], "title": "Fix tap", "assignee_user_id": str(world.tech.id)})
     wo = r.json()
     p = client.get(f"/api/v1/service-requests/{sr['id']}", headers=headers(world.res_a1)).json()["progress"]
     assert p["assignee"]["kind"] == "team" and p["assignee"]["name"] == "Tara"  # "Tara Tech": first name only
-    # The on-behalf path is only for vendor jobs: a manager starting an in-house job still needs the code.
     r = client.post(f"/api/v1/work-orders/{wo['id']}/start", headers=headers(world.mgr_a), json={})
     assert r.status_code == 422
 

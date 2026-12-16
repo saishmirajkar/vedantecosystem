@@ -2,27 +2,29 @@
 
 > **Vedant edition** (branch `vedant-developers`). This branch is the platform on `main`, branded for Vedant Developers
 > and Builders, with one change to how repairs are run:
-> * There are no **helpdesk** or **vendor** logins. The facility manager triages requests and assigns either an in-house
->   technician or a vendor firm directly. Vendors do not sign in: the manager records the vendor's visit time, start
->   and completion (`Work orders` and the request view: *Set visit*, *Vendor started*, *Vendor finished*).
-> * Residents and tenants follow every request step by step: received, accepted, assigned (vendor firm or the
->   technician's first name), visit time, work started, fixed, confirmed, with a plain history. Costs, internal notes
+> * There are no **helpdesk**, **vendor** or **technician** logins. The facility manager triages requests and gives each
+>   job to the **in-house maintenance team** (created at setup) or a vendor firm. Nobody from either signs in: the
+>   manager records the visit time, start and completion (`Work orders` and the request view: *Set visit*,
+>   *Work started*, *Work finished*).
+> * Residents and tenants follow every request step by step: received, accepted, assigned (the in-house team or the
+>   vendor firm), visit time, work started, fixed, confirmed, with a plain history. Costs, internal notes
 >   and staff contact details are never shown to them. They are notified at each step.
 > * Overdue requests escalate to the facility managers first, then to the developer owner.
-> * Upgrading an existing installation: `alembic upgrade head` (migration `0003`) switches off existing helpdesk and
->   vendor grants (kept as history).
+> * Upgrading an existing installation: `alembic upgrade head` (migrations `0003` and `0004`) switches off existing
+>   helpdesk, vendor and technician grants (kept as history) and moves active technician jobs and maintenance
+>   schedules to the in-house team.
 >
 > The demo data stays synthetic ("Demo Residency"); only the company name is Vedant's.
 
 A white-label platform for running residential communities after handover. It serves the **Owner** (the developer), the
-**Manager** (facility team) and the **Resident** (owners and tenants), plus technicians, gate staff, the concierge desk and
-a super admin.
+**Manager** (facility team) and the **Resident** (owners and tenants), plus gate staff, the concierge desk and a super
+admin. Maintenance work is done by the in-house team or vendor firms, recorded by the manager.
 
 | Area | What it covers |
 |---|---|
 | Platform core | Companies, projects, towers and units; occupancy (owners, tenants, household members); roles and scopes; approvals; audit log; notifications; private file storage |
 | Resident billing | Charge heads, billing cycles, invoices, late fees, receipts, offline payments, sandbox online payments, collections |
-| Property | Service requests with SLAs, work orders, technicians, assets, preventive maintenance, AMC contracts |
+| Property | Service requests with SLAs, work orders (in-house team or vendors), assets, preventive maintenance, AMC contracts |
 | Household | Domestic staff, vehicles, pets, household reminders |
 | Lifestyle concierge | Concierge requests, desk quotes, resident approval, fulfilment |
 | Essential services | Providers, catalog, time slots, one-off orders, subscriptions (milk, laundry and similar) |
@@ -159,7 +161,6 @@ seeding.
 | Manager | `manager@example.com` | Operations dashboard |
 | Resident (owner of A-0101) | `resident@example.com` | Resident home |
 | Tenant (of A-0101) | `tenant@example.com` | Resident home |
-| Technician | `tech@example.com` | Assigned jobs |
 | Gate | `gate@example.com` | Gate verification |
 | Concierge desk | `desk@example.com` | Concierge queue |
 | Super admin | `admin@example.com` | Owner shell |
