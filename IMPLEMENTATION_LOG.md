@@ -330,6 +330,17 @@ Living record of progress. Updated at the end of every phase.
   * Also fixed (the bug exists on `main` too): technicians could not complete in-unit request jobs because the
     server requires an after photo and the app had no way to attach one. The completion dialog now uploads photos
     and blocks "Mark complete" until one is attached for in-unit jobs.
+  * **No technician login (2026-12-16).** The built-in Technician role is retired too (`RETIRED_ROLES`). Every job
+    goes to the **in-house maintenance team** (a `vendors` row with the new `is_in_house` flag, created at setup) or
+    a vendor firm, and the manager records the visit, start and finish for both ("Work started" / "Work finished").
+    Residents see "Facility team · In-house maintenance team". Migration `0004` adds the flag, creates the team on an
+    installed system, moves active technician jobs and maintenance schedules to it, switches off technician grants
+    and renames the AI catalogue entry. New `GET /projects/{id}/work-order-assignees` (team first, then vendors,
+    with open job counts) feeds the manager's assign list; the AI tool `get_team_workload` replaces
+    `get_technician_workload`, and the work-order drafts take a team or vendor id. The demo seed has no technician
+    logins; preventive maintenance goes to the team (lifts to the lift AMC vendor). A client-defined field role
+    with `update_work_order` still works and keeps the visit-code and after-photo checks; the jobs screen stays for
+    that case only.
 
 ## Pending
 
@@ -369,6 +380,14 @@ Fixed during Step 3 testing:
 * Marking another user's notification read returned 204 — now 404.
 
 ## Test results
+
+Vedant edition, technician login removed (2026-12-16): `pytest` → **169 passed, 1 skipped** (new: in-house team job
+recorded by the manager, assignee list access, client-defined field role keeps the visit code, technician role
+refused, seed has no technician and no job without a team or vendor). `ruff` clean; `tsc`, build, `vitest` (11)
+clean. Upgrade checked on the previous demo database: 27 active technician jobs and 10 maintenance schedules moved
+to the in-house team, 2 grants switched off. Fresh database migrated and seeded. Browser: all pages for the staff
+and resident roles, the six flows, vendor and in-house jobs recorded by the manager and followed by the resident,
+technician sign-in refused.
 
 Vedant edition (2026-12-15): `pytest` → **167 passed, 1 skipped** (new `test_vendor_flow.py`: retired roles,
 manager-run vendor job followed by the resident, technician naming and visit code, neighbour isolation; escalation
