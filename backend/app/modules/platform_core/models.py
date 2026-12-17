@@ -335,6 +335,7 @@ class HouseholdMember(IdMixin, TimestampMixin, AuthorMixin, Base):
     to_date: Mapped[date | None] = mapped_column(Date)
 
     household: Mapped[Household] = relationship(back_populates="members")
+    user: Mapped[User | None] = relationship()
 
 
 class MoveEvent(IdMixin, TimestampMixin, AuthorMixin, Base):

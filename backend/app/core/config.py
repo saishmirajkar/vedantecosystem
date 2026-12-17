@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
     public_base_url: str = "http://localhost:8000"
     frontend_base_url: str = "http://localhost:5173"
+    # Added to a local mobile number typed without a country code (10 digits, or 0 and 10 digits). Empty: never.
+    default_phone_prefix: str = "+91"
 
     database_url: str = "postgresql+psycopg://above:above@localhost:5432/above"
     redis_url: str = "redis://localhost:6379/0"

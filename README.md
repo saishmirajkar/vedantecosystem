@@ -9,6 +9,12 @@
 > * The manager adds in-house staff by name (phone and skills optional) and vendor firms on **Manager → Team &
 >   vendors**, edits them, and deactivates them when they leave. Everyone listed there appears in the *Assign* list
 >   with their open job count. A name can be on the list only once.
+> * The manager adds residents on **Manager → Residents**: every flat with its owners, tenant and family, and who
+>   has not signed up yet. Open a flat to add an owner, a tenant (the owner approves on their app) or a family member,
+>   end an ownership or tenancy, or remove someone. Each person added with a mobile number or email gets a sign-in
+>   link the manager copies or sends on WhatsApp; it opens a *Set your password* page, and the resident then signs in
+>   with that number or email. *New sign-in link* replaces a lost or expired one. A 10-digit number is read as Indian
+>   (`DEFAULT_PHONE_PREFIX`, default `+91`), so residents can sign in with or without `+91`.
 > * Residents and tenants follow every request step by step: received, accepted, assigned (the in-house team or the
 >   vendor firm; a staff member by first name only), visit time, work started, fixed, confirmed, with a plain history. Costs, internal notes
 >   and staff contact details are never shown to them. They are notified at each step.

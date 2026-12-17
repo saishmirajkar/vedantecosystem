@@ -120,6 +120,15 @@ def update_user(db: Session, ctx: AccessContext, user: User, data: UserUpdate) -
     return user_out(user, grants_for_users(db, [user.id])[user.id], ctx)
 
 
+def login_status(u: User | None) -> str:
+    """none (no login), active (password set), invited (link still valid) or invite_expired."""
+    if u is None:
+        return "none"
+    if u.password_hash:
+        return "active"
+    return "invited" if u.invite_expires_at and u.invite_expires_at > utcnow() else "invite_expired"
+
+
 def member_out(m: HouseholdMember, ctx: AccessContext, unmask: bool = False) -> dict[str, Any]:
     show = unmask or m.user_id == ctx.user_id or ctx.can(
         "view_household_private", project_id=m.project_id, unit_id=m.unit_id) or can_see_contact(
@@ -128,7 +137,7 @@ def member_out(m: HouseholdMember, ctx: AccessContext, unmask: bool = False) -> 
             "relation": m.relation, "phone": m.phone if show else mask_phone(m.phone),
             "email": m.email if show else mask_email(m.email), "member_type": m.member_type,
             "delegated_permissions": m.delegated_permissions, "is_active": m.is_active, "from_date": m.from_date,
-            "to_date": m.to_date}
+            "to_date": m.to_date, "login": login_status(m.user) if m.user_id else "none"}
 
 
 def household_payload(db: Session, ctx: AccessContext, hh: Household) -> dict[str, Any]:
@@ -154,13 +163,60 @@ def occupancy_payload(db: Session, ctx: AccessContext, unit_id: uuid.UUID) -> di
     events = db.execute(select(MoveEvent).where(MoveEvent.unit_id == unit.id).order_by(MoveEvent.scheduled_date.desc())).scalars().all()
     uo = UnitOut.model_validate(unit)
     uo.tower_name = unit.tower.name if unit.tower else None
+    show = can_see_contact(ctx, unit.project_id, unit.id)
+
+    def person(u: User) -> dict[str, Any]:
+        return {"phone": u.phone if show or u.id == ctx.user_id else mask_phone(u.phone),
+                "email": u.email if show or u.id == ctx.user_id else mask_email(u.email),
+                "login": login_status(u) if occ.can_manage_occupancy(ctx, unit) else None}
+
     return {
         "unit": uo,
-        "owners": [OwnershipOut.model_validate(o).model_copy(update={"full_name": o.user.full_name}) for o in owners],
-        "tenancies": [TenancyOut.model_validate(t).model_copy(update={"tenant_name": t.tenant.full_name}) for t in tenancies],
+        "owners": [OwnershipOut.model_validate(o).model_copy(update={"full_name": o.user.full_name, **person(o.user)})
+                   for o in owners],
+        "tenancies": [TenancyOut.model_validate(t).model_copy(update={"tenant_name": t.tenant.full_name,
+                                                                       **person(t.tenant)}) for t in tenancies],
         "household": household_payload(db, ctx, hh) if hh else None,
         "move_events": [MoveEventOut.model_validate(e) for e in events],
     }
+
+
+def residents_overview(db: Session, ctx: AccessContext, project_id: uuid.UUID) -> list[dict[str, Any]]:
+    """One row per flat the caller may see residents of: owners, the current or pending tenant, people in the
+    household, and how many of the people with a login have not signed in yet."""
+    if db.get(Project, project_id) is None:
+        raise NotFound()
+    units = db.execute(ctx.apply(select(Unit).where(Unit.project_id == project_id), Unit, "view_residents")
+                       .outerjoin(Tower, Tower.id == Unit.tower_id)
+                       .order_by(Tower.name, Unit.floor, Unit.unit_number)).scalars().all()
+    if not units:
+        if not ctx.can("view_residents", project_id=project_id):
+            raise NotFound()
+        return []
+    ids = [u.id for u in units]
+    owners: dict[uuid.UUID, list[dict[str, Any]]] = {}
+    pending_login: dict[uuid.UUID, set[uuid.UUID]] = {}
+    for o, u in db.execute(select(UnitOwnership, User).join(User, User.id == UnitOwnership.user_id).where(
+            UnitOwnership.unit_id.in_(ids), UnitOwnership.to_date.is_(None))
+            .order_by(UnitOwnership.is_primary.desc(), UnitOwnership.from_date)):
+        owners.setdefault(o.unit_id, []).append({"name": u.full_name, "resides": o.resides})
+        if not u.password_hash:
+            pending_login.setdefault(o.unit_id, set()).add(u.id)
+    tenants: dict[uuid.UUID, dict[str, Any]] = {}
+    for t, u in db.execute(select(Tenancy, User).join(User, User.id == Tenancy.tenant_user_id).where(
+            Tenancy.unit_id.in_(ids), Tenancy.status.in_(["active", "pending_owner_approval"]))):
+        tenants[t.unit_id] = {"name": u.full_name, "status": t.status, "lease_end": t.lease_end}
+        if not u.password_hash:
+            pending_login.setdefault(t.unit_id, set()).add(u.id)
+    people: dict[uuid.UUID, int] = {}
+    for m, u in db.execute(select(HouseholdMember, User).outerjoin(User, User.id == HouseholdMember.user_id).where(
+            HouseholdMember.unit_id.in_(ids), HouseholdMember.is_active.is_(True))):
+        people[m.unit_id] = people.get(m.unit_id, 0) + 1
+        if u is not None and not u.password_hash:
+            pending_login.setdefault(m.unit_id, set()).add(u.id)
+    return [{"unit_id": u.id, "unit_number": u.unit_number, "tower_name": u.tower.name if u.tower else None,
+             "floor": u.floor, "status": u.status, "owners": owners.get(u.id, []), "tenant": tenants.get(u.id),
+             "people": people.get(u.id, 0), "not_signed_in": len(pending_login.get(u.id, ()))} for u in units]
 
 
 def staff_payload(db: Session, rows) -> list[dict[str, Any]]:

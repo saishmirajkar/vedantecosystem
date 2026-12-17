@@ -352,6 +352,15 @@ Living record of progress. Updated at the end of every phase.
     (before, it moved the jobs to the team as a whole). The demo seed adds two named staff members.
     Fixed while testing: the Work orders *Assign* dropdown read the selected value after React had reset it, so the
     request went out empty (422) and nothing was assigned. The same bug exists on `main`.
+  * **Residents page (2026-12-18).** Manager → *Residents* (`/m/residents`): flats with owners, tenant, people and
+    sign-up status, search and filters (tower, vacant, no owner, not signed up). A flat opens a panel to add owners,
+    tenants and family (with or without a login), end ownerships and tenancies, remove family, and make a new
+    sign-in link. New links are shown to copy or send on WhatsApp, rebuilt on the address the page is served from.
+    New public page `/accept-invite` (set password); before this the invite links the server sent led nowhere, on
+    `main` too. Backend: `GET /projects/{id}/residents`, `POST /users/{id}/invite`, tenancies return an invite link,
+    `login` status on occupancy rows, `HouseholdMember.user` relationship. Phone numbers are normalised when people
+    are created and at sign-in (`normalize_phone`, `DEFAULT_PHONE_PREFIX=+91`): before, a number typed with spaces
+    or without `+91` could not be used to sign in.
 
 ## Pending
 
@@ -391,6 +400,14 @@ Fixed during Step 3 testing:
 * Marking another user's notification read returned 204 — now 404.
 
 ## Test results
+
+Vedant edition, Residents page (2026-12-18): `pytest` → **178 passed, 1 skipped** (new `test_residents_admin.py`:
+owner added with a link signs in, tenant link and owner approval, new link replaces the old one and is refused once
+a password is set or outside the manager's flats, family with and without login, list access, residents see no
+sign-up status, a local number works with or without `+91`). `ruff` clean; `tsc`, build, `vitest` (11) clean.
+Browser on the demo data: manager adds an owner to a vacant flat, copies the link, adds a family member, makes a
+new link; the owner sets a password from it and signs in with the bare 10-digit number and sees the flat; tenant
+added and waiting for the owner's approval; smoke and Vedant flows still pass.
 
 Vedant edition, named in-house staff (2026-12-17): `pytest` → **171 passed, 1 skipped** (new: manager adds a named
 staff member and assigns them, resident sees the first name only and no phone, a deactivated person leaves the

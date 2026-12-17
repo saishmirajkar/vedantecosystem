@@ -9,6 +9,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
+from app.core.utils import normalize_phone
+
 
 class ORM(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -304,7 +306,7 @@ class UserCreate(BaseModel):
         cleaned = v.replace(" ", "").replace("-", "")
         if not cleaned.lstrip("+").isdigit():
             raise ValueError("phone must contain digits only")
-        return cleaned
+        return normalize_phone(cleaned)
 
 
 class UserUpdate(BaseModel):
@@ -450,6 +452,9 @@ class OwnershipOut(ORM):
     from_date: date
     to_date: date | None
     full_name: str | None = None
+    phone: str | None = None
+    email: str | None = None
+    login: str | None = None
 
 
 class TenancyIn(BaseModel):
@@ -460,6 +465,7 @@ class TenancyIn(BaseModel):
     lease_start: date
     lease_end: date | None = None
     granted_permissions: list[str] | None = None
+    send_invite: bool = True
 
 
 class TenancyOut(ORM):
@@ -472,6 +478,9 @@ class TenancyOut(ORM):
     granted_permissions: list[str] | None
     approval_id: uuid.UUID | None
     tenant_name: str | None = None
+    phone: str | None = None
+    email: str | None = None
+    login: str | None = None
 
 
 class HouseholdMemberIn(BaseModel):
@@ -503,6 +512,7 @@ class HouseholdMemberOut(BaseModel):
     is_active: bool
     from_date: date
     to_date: date | None
+    login: str = "none"
 
 
 class HouseholdOut(BaseModel):

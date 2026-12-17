@@ -374,9 +374,23 @@ def list_tenancies(project_id: uuid.UUID | None = None, status: str | None = Non
     return [TenancyOut.model_validate(t).model_copy(update={"tenant_name": t.tenant.full_name}) for t in rows]
 
 
-@core_router.post("/tenancies", response_model=TenancyOut, status_code=201)
+@core_router.post("/tenancies", status_code=201)
 def create_tenancy(data: TenancyIn, ctx: AccessContext = Depends(get_ctx), db: Session = Depends(get_db)):
-    return occ.create_tenancy(db, ctx, data)
+    t, link = occ.create_tenancy(db, ctx, data)
+    out = TenancyOut.model_validate(t).model_copy(update={"tenant_name": t.tenant.full_name}).model_dump(mode="json")
+    out["invite_link"] = link
+    return out
+
+
+@core_router.get("/projects/{project_id}/residents")
+def project_residents(project_id: uuid.UUID, ctx: AccessContext = Depends(get_ctx), db: Session = Depends(get_db)):
+    """Every flat in the project with its owners, tenant, household size and how many have not signed in yet."""
+    return system_service.residents_overview(db, ctx, project_id)
+
+
+@core_router.post("/users/{user_id}/invite")
+def resend_invite(user_id: uuid.UUID, ctx: AccessContext = Depends(get_ctx), db: Session = Depends(get_db)):
+    return {"invite_link": occ.resend_invite(db, ctx, user_id)}
 
 
 @core_router.post("/tenancies/{tenancy_id}/end", response_model=TenancyOut)

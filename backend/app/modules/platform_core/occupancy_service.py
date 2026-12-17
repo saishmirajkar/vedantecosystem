@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import audit
 from app.core.errors import Conflict, Forbidden, InvalidTransition, NotFound, ValidationFailed
 from app.core.scope import AccessContext
-from app.core.utils import local_today, utcnow
+from app.core.utils import local_today, normalize_phone, utcnow
 from app.modules.notifications.service import notify
 from app.modules.platform_core import auth_service
 from app.modules.platform_core.approvals import ApprovalHandler, register_handler, request_approval
@@ -194,7 +194,7 @@ def primary_owner(db: Session, unit_id: uuid.UUID) -> UnitOwnership | None:
                       .order_by(UnitOwnership.is_primary.desc(), UnitOwnership.from_date).limit(1)).scalar_one_or_none()
 
 
-def create_tenancy(db: Session, ctx: AccessContext, data: TenancyIn) -> Tenancy:
+def create_tenancy(db: Session, ctx: AccessContext, data: TenancyIn) -> tuple[Tenancy, str | None]:
     unit = _unit(db, data.unit_id)
     by_owner = is_unit_owner(db, ctx.user_id, unit.id)
     if not (by_owner or can_manage_occupancy(ctx, unit)):
@@ -205,7 +205,7 @@ def create_tenancy(db: Session, ctx: AccessContext, data: TenancyIn) -> Tenancy:
     if data.lease_end and data.lease_end <= data.lease_start:
         raise ValidationFailed("Lease end must be after lease start")
     perms = _clip_tenant_permissions(db, unit, data.granted_permissions)
-    tenant, _ = get_or_create_user(db, full_name=data.full_name, email=data.email, phone=data.phone)
+    tenant, created = get_or_create_user(db, full_name=data.full_name, email=data.email, phone=data.phone)
     t = Tenancy(unit_id=unit.id, project_id=unit.project_id, tenant_user_id=tenant.id, lease_start=data.lease_start,
                 lease_end=data.lease_end, granted_permissions=perms, created_by=ctx.user_id)
     db.add(t)
@@ -226,7 +226,8 @@ def create_tenancy(db: Session, ctx: AccessContext, data: TenancyIn) -> Tenancy:
                                  entity_type="tenancy", entity_id=t.id, approver_user_id=owner.user_id,
                                  expires_in_hours=24 * 7)
             t.approval_id = a.id
-    return t
+    link = auth_service.create_invite(db, tenant) if (created and data.send_invite) else None
+    return t, link
 
 
 def _activate_tenancy(db: Session, ctx: AccessContext | None, t: Tenancy) -> None:
@@ -360,7 +361,8 @@ def add_member(db: Session, ctx: AccessContext, household_id: uuid.UUID, data: H
         if created:
             link = auth_service.create_invite(db, user)
     m = _add_member_row(db, ctx, hh, full_name=data.full_name, user_id=user.id if user else None,
-                        member_type=data.member_type, relation=data.relation, phone=data.phone, email=data.email,
+                        member_type=data.member_type, relation=data.relation, phone=normalize_phone(data.phone),
+                        email=data.email or None,
                         delegated=delegated)
     if user:
         assign_role(db, ctx, user, RoleAssignmentIn(role_key="household_member", scope_type="unit", scope_id=unit.id,
@@ -409,6 +411,29 @@ def remove_member(db: Session, ctx: AccessContext, member_id: uuid.UUID) -> None
     m.is_active, m.to_date = False, _today(db, unit)
     _deactivate_assignments(db, m.id)
     audit(db, ctx, "household_member.removed", "household_member", m.id, project_id=m.project_id)
+
+
+def resend_invite(db: Session, ctx: AccessContext, user_id: uuid.UUID) -> str:
+    """A fresh sign-in link for a resident who has not set a password yet. Allowed to whoever manages occupancy of
+    one of their flats; the old link stops working."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise NotFound()
+    units = {u for (u,) in db.execute(select(UnitOwnership.unit_id).where(
+        UnitOwnership.user_id == user.id, UnitOwnership.to_date.is_(None)))}
+    units |= {u for (u,) in db.execute(select(Tenancy.unit_id).where(
+        Tenancy.tenant_user_id == user.id, Tenancy.status.in_(["active", "pending_owner_approval"])))}
+    units |= {u for (u,) in db.execute(select(HouseholdMember.unit_id).where(
+        HouseholdMember.user_id == user.id, HouseholdMember.is_active.is_(True)))}
+    if not any(can_manage_occupancy(ctx, _unit(db, u)) for u in units):
+        raise NotFound()
+    if user.password_hash:
+        raise Conflict(f"{user.full_name} has already set a password and can sign in")
+    if not user.email and not user.phone:
+        raise ValidationFailed("Add an email or phone first")
+    link = auth_service.create_invite(db, user)
+    audit(db, ctx, "user.invite_sent", "user", user.id)
+    return link
 
 
 # ------------------------------------------------------------------ move events

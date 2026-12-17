@@ -12,6 +12,7 @@ from app.core.audit import audit, diff
 from app.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from app.core.scope import AccessContext, get_scoped_or_404
 from app.core.security import hash_password
+from app.core.utils import normalize_phone
 from app.modules.platform_core import auth_service
 from app.modules.platform_core.models import (
     CommonArea,
@@ -459,6 +460,8 @@ def list_users_stmt(db: Session, ctx: AccessContext, *, q: str | None = None, ro
 
 
 def get_or_create_user(db: Session, *, full_name: str, email: str | None, phone: str | None) -> tuple[User, bool]:
+    phone = normalize_phone(phone)  # stored the way sign-in looks it up
+    email = email or None
     user = None
     if email:
         user = auth_service.find_user(db, email)

@@ -100,6 +100,24 @@ def add_business_minutes(start: datetime, minutes: int, *, tz_name: str, busines
     return (cur + timedelta(minutes=remaining)).astimezone(UTC)
 
 
+# ------------------------------------------------------------------ phone numbers
+
+
+def normalize_phone(phone: str | None) -> str | None:
+    """'98765 43210' -> '+919876543210' (with the default prefix); spaces, dashes and brackets removed."""
+    if not phone:
+        return None
+    from app.core.config import get_settings
+
+    s = "".join(c for c in phone.strip() if c not in " -()")
+    if s.startswith("00"):
+        s = "+" + s[2:]
+    prefix = get_settings().default_phone_prefix
+    if prefix and s.isdigit() and (len(s) == 10 or (len(s) == 11 and s.startswith("0"))):
+        s = prefix + s[-10:]
+    return s or None
+
+
 # ------------------------------------------------------------------ masking
 
 def mask_phone(phone: str | None) -> str | None:

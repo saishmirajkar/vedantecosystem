@@ -108,7 +108,10 @@ Vedant edition: there are no Helpdesk, Vendor or Technician roles. The facility 
 job to a named in-house staff member, the in-house team as a whole or a vendor firm, and records the visit, start and
 completion (field staff and vendors have no login). Managers add and deactivate staff and firms on *Team & vendors*
 (`manage_vendors`). Migrations `0003` (helpdesk, vendor) and `0004` (technician) switch off existing grants of those
-roles; `0005` turns each former technician into a named in-house staff member who keeps their jobs and schedules. Clients can
+roles; `0005` turns each former technician into a named in-house staff member who keeps their jobs and schedules.
+Residents are added by the facility manager (or the developer owner) on *Residents* (`view_residents` to see it,
+`manage_occupancy` to add or end owners, tenants and family; sign-in status is shown only to them). A tenant added
+by the manager waits for the owner's approval, as before. Clients can
 still define their own roles through the roles API (a field role with `update_work_order` keeps the visit-code and
 after-photo checks).
 

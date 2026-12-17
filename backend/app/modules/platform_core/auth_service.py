@@ -21,7 +21,7 @@ from app.core.security import (
     sha256_hex,
     verify_password,
 )
-from app.core.utils import utcnow
+from app.core.utils import normalize_phone, utcnow
 from app.integrations.notify_channels import get_channel
 from app.modules.platform_core.models import OtpCode, RefreshToken, User
 
@@ -30,8 +30,12 @@ def find_user(db: Session, identifier: str) -> User | None:
     ident = identifier.strip()
     if "@" in ident:
         return db.execute(select(User).where(func.lower(User.email) == ident.lower())).scalar_one_or_none()
-    phone = ident.replace(" ", "").replace("-", "")
-    return db.execute(select(User).where(User.phone == phone)).scalar_one_or_none()
+    raw = ident.replace(" ", "").replace("-", "")
+    for phone in dict.fromkeys([normalize_phone(ident), raw]):  # older rows may hold a number as typed
+        user = db.execute(select(User).where(User.phone == phone)).scalar_one_or_none()
+        if user:
+            return user
+    return None
 
 
 def _issue(db: Session, user: User, family_id: uuid.UUID | None = None) -> tuple[str, str]:
