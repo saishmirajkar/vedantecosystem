@@ -7,7 +7,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
 class ORM(BaseModel):
@@ -379,6 +379,13 @@ class VendorIn(BaseModel):
     rating: Decimal | None = Field(None, ge=0, le=5)
     is_active: bool = True
     is_in_house: bool = False
+    is_individual: bool = False
+
+    @model_validator(mode="after")
+    def _person_is_in_house(self) -> VendorIn:
+        if self.is_individual:
+            self.is_in_house = True
+        return self
 
 
 class VendorUpdate(BaseModel):
@@ -391,7 +398,6 @@ class VendorUpdate(BaseModel):
     kyc_status: Literal["pending", "verified", "rejected"] | None = None
     rating: Decimal | None = Field(None, ge=0, le=5)
     is_active: bool | None = None
-    is_in_house: bool | None = None
 
 
 class VendorOut(ORM):
@@ -406,6 +412,7 @@ class VendorOut(ORM):
     rating: Decimal | None
     is_active: bool
     is_in_house: bool
+    is_individual: bool
 
 
 class StaffOut(BaseModel):

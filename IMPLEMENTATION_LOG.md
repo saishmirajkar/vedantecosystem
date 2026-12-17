@@ -341,6 +341,17 @@ Living record of progress. Updated at the end of every phase.
     logins; preventive maintenance goes to the team (lifts to the lift AMC vendor). A client-defined field role
     with `update_work_order` still works and keeps the visit-code and after-photo checks; the jobs screen stays for
     that case only.
+  * **Named in-house staff from the manager's dashboard (2026-12-17).** New manager page *Team & vendors*
+    (`/m/team`, `manage_vendors`): add in-house staff by name (phone and skills optional, no login) and vendor
+    firms, edit them, deactivate or reactivate them, with open job counts. `vendors.is_individual` marks a person;
+    `is_in_house` stays true for both the team and its members. The assign list now offers the team ("anyone"),
+    then each person, then vendor firms, with skills and open jobs. Residents see a staff member's first name only,
+    never the phone. A name can be on the list only once (409, case and spaces ignored). Migration `0005` adds the
+    column and turns each former technician into a named staff member (name, phone, skills from their staff
+    profile) who keeps their active jobs and maintenance schedules; `0004` was changed to leave that move to `0005`
+    (before, it moved the jobs to the team as a whole). The demo seed adds two named staff members.
+    Fixed while testing: the Work orders *Assign* dropdown read the selected value after React had reset it, so the
+    request went out empty (422) and nothing was assigned. The same bug exists on `main`.
 
 ## Pending
 
@@ -380,6 +391,15 @@ Fixed during Step 3 testing:
 * Marking another user's notification read returned 204 — now 404.
 
 ## Test results
+
+Vedant edition, named in-house staff (2026-12-17): `pytest` → **171 passed, 1 skipped** (new: manager adds a named
+staff member and assigns them, resident sees the first name only and no phone, a deactivated person leaves the
+assign list, residents cannot add staff, duplicate names refused; a flaky "750 in the response" check now looks
+for the cost values themselves). `ruff` clean; `tsc`, build, `vitest` (11) clean. Upgrade checked on a database
+built from `main`'s demo seed: Tarun Technician (16 open jobs) and Esha Electrician (19) became named in-house
+staff with their jobs, no maintenance schedule left on a person, no technician grant active. Fresh database
+migrated and seeded. Browser: all pages, the six flows, vendor and in-house jobs, and the Team & vendors page
+(add a person and a firm, duplicate refused, assign the person from Work orders).
 
 Vedant edition, technician login removed (2026-12-16): `pytest` → **169 passed, 1 skipped** (new: in-house team job
 recorded by the manager, assignee list access, client-defined field role keeps the visit code, technician role

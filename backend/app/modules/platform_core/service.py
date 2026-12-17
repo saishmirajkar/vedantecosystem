@@ -129,7 +129,8 @@ IN_HOUSE_SERVICES = ["plumbing", "electrical", "carpentry", "civil", "painting",
 
 
 def ensure_in_house_team(db: Session) -> Vendor:
-    team = db.execute(select(Vendor).where(Vendor.is_in_house.is_(True)).order_by(Vendor.created_at)).scalars().first()
+    team = db.execute(select(Vendor).where(Vendor.is_in_house.is_(True), Vendor.is_individual.is_(False))
+                      .order_by(Vendor.created_at)).scalars().first()
     if team is None:
         team = Vendor(name=IN_HOUSE_TEAM, services=list(IN_HOUSE_SERVICES), kyc_status="verified", is_in_house=True)
         db.add(team)
@@ -554,12 +555,24 @@ def update_role(db: Session, ctx: AccessContext, role_id: uuid.UUID, data: RoleU
 # ------------------------------------------------------------------ vendors & staff
 
 
+def _unique_vendor_name(db: Session, name: str, own_id: uuid.UUID | None = None) -> None:
+    """Two entries with one name would be indistinguishable in the assign list."""
+    stmt = select(Vendor.id).where(func.lower(func.trim(Vendor.name)) == name.strip().lower())
+    if own_id is not None:
+        stmt = stmt.where(Vendor.id != own_id)
+    if db.scalar(stmt.limit(1)) is not None:
+        raise Conflict(f"{name.strip()} is already on the Team & vendors list")
+
+
 def create_vendor(db: Session, ctx: AccessContext, data: VendorIn) -> Vendor:
     ctx.require_anywhere("manage_vendors")
+    _unique_vendor_name(db, data.name)
     v = Vendor(created_by=ctx.user_id, **data.model_dump())
     db.add(v)
     db.flush()
-    audit(db, ctx, "vendor.created", "vendor", v.id, changes={"name": v.name})
+    audit(db, ctx, "vendor.created", "vendor", v.id,
+          changes={"name": v.name, "kind": "in-house staff" if v.is_individual else
+                   "in-house team" if v.is_in_house else "vendor"})
     return v
 
 
@@ -568,6 +581,8 @@ def update_vendor(db: Session, ctx: AccessContext, vendor_id: uuid.UUID, data: V
     v = db.get(Vendor, vendor_id)
     if v is None:
         raise NotFound()
+    if data.name is not None:
+        _unique_vendor_name(db, data.name, v.id)
     changes = diff(v, data.model_dump(exclude_unset=True))
     audit(db, ctx, "vendor.updated", "vendor", v.id, changes=changes)
     return v

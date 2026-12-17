@@ -249,6 +249,8 @@ class Vendor(IdMixin, TimestampMixin, AuthorMixin, Base):
     #: The developer's / society's own maintenance team, listed with vendors so the manager assigns every job the same
     #: way. Residents see it as the facility team rather than a service partner.
     is_in_house: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    #: A named member of the in-house team (no login), added by the manager. Residents see the first name only.
+    is_individual: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
 
 class StaffProfile(IdMixin, TimestampMixin, Base):

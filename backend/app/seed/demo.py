@@ -236,6 +236,10 @@ def _property_ops(c: Ctx) -> None:
                                          "renewal_reminder_days": 30})
     team = c.call("GET", f"/projects/{c.project_id}/work-order-assignees", m)[0]  # in-house team, created at setup
     team["id"] = team["vendor_id"]
+    # Named members of the in-house team, added by the manager (Team & vendors page); they have no login.
+    staff = [c.call("POST", "/vendors", m, {"name": name, "phone": phone, "services": skills, "is_individual": True})
+             for name, phone, skills in [("Ramesh Patil", "+910000000311", ["plumbing", "carpentry", "civil"]),
+                                         ("Anil Kadam", "+910000000312", ["electrical", "hvac", "intercom"])]]
     assets = []
     for code, tower_id in c.towers.items():
         for n in (1, 2):
@@ -281,8 +285,9 @@ def _property_ops(c: Ctx) -> None:
         c.call("POST", f"/service-requests/{sr['id']}/transition", m, {"action": "acknowledge"})
         if fate in ("assigned", "resolved", "closed"):
             vendor = vendors.get(sr["category_code"]) if c.rng.random() < 0.5 else None
+            doer = next((p for p in staff if sr["category_code"] in p["services"]), team)
             wo = c.call("POST", "/work-orders", m, {"service_request_id": sr["id"], "title": f"Attend: {sr['title']}",
-                                                    "vendor_id": (vendor or team)["id"], "estimated_cost": "0"})
+                                                    "vendor_id": (vendor or doer)["id"], "estimated_cost": "0"})
             if fate == "assigned" and c.rng.random() < 0.6:
                 c.call("PATCH", f"/work-orders/{wo['id']}", m, {"scheduled_start": _visit(c, c.rng.randint(1, 3))})
         if fate in ("resolved", "closed"):

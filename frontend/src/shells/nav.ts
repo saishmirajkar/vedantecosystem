@@ -1,5 +1,5 @@
 import { BarChart3, Bell, Bot, Building2, CalendarDays, CheckSquare, ClipboardList, ConciergeBell, CreditCard,
-  Home, PackageCheck, ShieldCheck, ShoppingBasket, Users, Wrench, type LucideIcon } from "lucide-react";
+  HardHat, Home, PackageCheck, ShieldCheck, ShoppingBasket, Users, Wrench, type LucideIcon } from "lucide-react";
 import type { Shell } from "@/lib/auth";
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; perm?: string }
@@ -20,6 +20,7 @@ export const NAV: Record<Shell, NavItem[]> = {
     { to: "/m", label: "Dashboard", icon: BarChart3 },
     { to: "/m/requests", label: "Requests", icon: Wrench, perm: "view_tickets" },
     { to: "/m/work-orders", label: "Work orders", icon: ClipboardList, perm: "view_tickets" },
+    { to: "/m/team", label: "Team & vendors", icon: HardHat, perm: "manage_vendors" },
     { to: "/m/community", label: "Community", icon: Users },
     { to: "/m/services", label: "Day sheet", icon: PackageCheck, perm: "fulfil_service_order" },
     { to: "/m/concierge", label: "Concierge", icon: ConciergeBell, perm: "fulfil_concierge_request" },

@@ -293,11 +293,13 @@ def _tell_raiser(db: Session, sr: ServiceRequest, title: str, body: str) -> None
 
 
 def assignee_label(db: Session, wo: WorkOrder) -> str | None:
-    """What a resident is told about who is coming: the in-house maintenance team or the vendor firm (or, for a
-    client-defined field role with a login, that person's first name only)."""
+    """What a resident is told about who is coming: the in-house team, the vendor firm, or a named member of the
+    in-house team (or a client-defined field role with a login) by first name only."""
     if wo.vendor_id:
         v = db.get(Vendor, wo.vendor_id)
-        return v.name if v else None
+        if v is None:
+            return None
+        return v.name.split()[0] if v.is_individual else v.name
     if wo.assignee_user_id:
         name = db.execute(select(User.full_name).where(User.id == wo.assignee_user_id)).scalar_one_or_none()
         return name.split()[0] if name else None
@@ -1099,22 +1101,31 @@ def wo_out(db: Session, wo: WorkOrder) -> dict[str, Any]:
     if wo.assignee_user_id:
         o.assignee_name = db.execute(select(User.full_name).where(User.id == wo.assignee_user_id)).scalar_one_or_none()
     if wo.vendor_id:
-        v = db.execute(select(Vendor.name, Vendor.is_in_house).where(Vendor.id == wo.vendor_id)).one_or_none()
+        v = db.execute(select(Vendor.name, Vendor.is_in_house, Vendor.is_individual)
+                       .where(Vendor.id == wo.vendor_id)).one_or_none()
         if v:
-            o.vendor_name, o.vendor_in_house = v.name, v.is_in_house
+            o.vendor_name, o.vendor_in_house, o.vendor_individual = v.name, v.is_in_house, v.is_individual
     return o.model_dump(mode="json")
 
 
+def partner_kind(v: Vendor) -> str:
+    return "in-house staff" if v.is_individual else "in-house team" if v.is_in_house else "vendor"
+
+
 def partner_workload(db: Session, project_id: uuid.UUID) -> list[dict[str, Any]]:
-    """Who jobs can go to: the in-house maintenance team first, then active vendor firms, with open job counts."""
+    """Who jobs can go to: the in-house team, its named members (added by the manager, no login), then active vendor
+    firms, with open job counts in the project."""
+    from app.modules.platform_core.service import ensure_in_house_team
+
+    ensure_in_house_team(db)  # installs set up before the team existed get it here
     open_jobs = (select(WorkOrder.vendor_id, func.count().label("n")).where(
         WorkOrder.project_id == project_id, WorkOrder.status.in_(WO_ACTIVE), WorkOrder.vendor_id.is_not(None))
         .group_by(WorkOrder.vendor_id).subquery())
     rows = db.execute(select(Vendor, func.coalesce(open_jobs.c.n, 0)).outerjoin(
         open_jobs, open_jobs.c.vendor_id == Vendor.id).where(Vendor.is_active.is_(True))
-        .order_by(Vendor.is_in_house.desc(), Vendor.name)).all()
-    return [{"vendor_id": v.id, "name": v.name, "kind": "in-house team" if v.is_in_house else "vendor",
-             "services": v.services, "open_jobs": n} for v, n in rows]
+        .order_by(Vendor.is_in_house.desc(), Vendor.is_individual, Vendor.name)).all()
+    return [{"vendor_id": v.id, "name": v.name, "kind": partner_kind(v), "phone": v.phone, "services": v.services,
+             "open_jobs": n} for v, n in rows]
 
 
 def list_work_orders(db: Session, ctx: AccessContext, *, project_id=None, status=None, assignee_id=None,

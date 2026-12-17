@@ -79,7 +79,8 @@ def test_manager_runs_a_vendor_job_and_the_resident_follows_it(client, db, world
     assert next(s for s in p["steps"] if s["current"])["key"] == "confirmed"
     # Residents never see costs or internal material.
     text = str(detail)
-    assert "750" not in text and "800" not in text and "estimated_cost" not in str(detail["work_orders"])
+    assert not any(f"'{v}" in text for v in ("750", "800")), "a cost reached the resident"
+    assert "cost" not in str(detail["work_orders"])
     assert "Escalated" not in str(p["history"])
 
     titles = _titles(db, world.res_a1)
@@ -117,6 +118,50 @@ def test_in_house_team_job_is_recorded_by_the_manager(client, db, world):
     events = client.get(f"/api/v1/work-orders/{wo['id']}", headers=m).json()
     assert "Recorded by the facility team" in str(events)
     assert "Ticket " + sr["number"] + ": work started" in _titles(db, world.res_a1)
+
+
+def test_manager_adds_named_staff_and_assigns_them(client, db, world):
+    m = headers(world.mgr_a)
+    r = client.post("/api/v1/vendors", headers=m, json={"name": "Ramesh Patil", "phone": "+910000000311",
+                                                         "services": ["plumbing"], "is_individual": True})
+    assert r.status_code == 201, r.text
+    ramesh = r.json()
+    assert ramesh["is_in_house"] is True and ramesh["is_individual"] is True
+    _vendor(client, world)
+    kinds = [(c["name"], c["kind"]) for c in client.get(
+        f"/api/v1/projects/{world.pa.id}/work-order-assignees", headers=m).json()]
+    assert kinds[:3] == [("In-house maintenance team", "in-house team"), ("Ramesh Patil", "in-house staff"),
+                         ("Shree Plumbing Works", "vendor")]
+    sr = raise_ticket(client, world.res_a1, world.ua1)
+    wo = client.post("/api/v1/work-orders", headers=m, json={
+        "service_request_id": sr["id"], "title": "Fix tap", "vendor_id": ramesh["id"]}).json()
+    assert wo["vendor_individual"] is True and wo["vendor_name"] == "Ramesh Patil"
+    p = client.get(f"/api/v1/service-requests/{sr['id']}", headers=headers(world.res_a1)).json()["progress"]
+    assert p["assignee"]["kind"] == "team" and p["assignee"]["name"] == "Ramesh"  # first name only, no phone
+    assert "+910000000311" not in str(p)
+    assert "Ticket " + sr["number"] + ": assigned" in _titles(db, world.res_a1)
+    assert client.post(f"/api/v1/work-orders/{wo['id']}/start", headers=m, json={}).status_code == 200
+    # Deactivated people are no longer offered for new jobs; their open jobs stay with them.
+    assert client.patch(f"/api/v1/vendors/{ramesh['id']}", headers=m, json={"is_active": False}).status_code == 200
+    names = [c["name"] for c in client.get(f"/api/v1/projects/{world.pa.id}/work-order-assignees", headers=m).json()]
+    assert "Ramesh Patil" not in names
+
+
+def test_residents_cannot_add_staff_or_vendors(client, world):
+    r = client.post("/api/v1/vendors", headers=headers(world.res_a1), json={"name": "Me", "is_individual": True})
+    assert r.status_code in (403, 404)
+
+
+def test_a_name_can_be_on_the_list_only_once(client, world):
+    h = headers(world.mgr_a)
+    first = client.post("/api/v1/vendors", headers=h, json={"name": "Sunil Pawar", "is_individual": True})
+    assert first.status_code == 201, first.text
+    again = client.post("/api/v1/vendors", headers=h, json={"name": "  sunil pawar ", "is_individual": True})
+    assert again.status_code == 409
+    other = client.post("/api/v1/vendors", headers=h, json={"name": "Pawar Electricals"}).json()
+    assert client.patch(f"/api/v1/vendors/{other['id']}", headers=h, json={"name": "Sunil Pawar"}).status_code == 409
+    keep = client.patch(f"/api/v1/vendors/{first.json()['id']}", headers=h, json={"name": "Sunil Pawar", "phone": "+910000000777"})
+    assert keep.status_code == 200, keep.text
 
 
 def test_assignee_list_is_for_the_project_manager_only(client, world):

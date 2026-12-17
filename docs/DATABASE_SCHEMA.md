@@ -40,7 +40,7 @@ PostgreSQL 16 is the single source of truth. Models live in `backend/app/modules
 | `refresh_tokens` | user_id, token_hash (unique), family_id, expires_at, revoked_at, replaced_by_id |
 | `otp_codes` | destination, code_hash, purpose, expires_at, attempts, consumed_at |
 | `staff_profiles` | user_id, project_id, staff_type (security/concierge/provider; older rows may say technician or helpdesk), skills (text[]), employee_code, vendor_id, service_provider_id |
-| `vendors` | name, contact_name, phone, email, services (text[] — replaces a separate `vendor_services` table), contract_status, kyc_status, rating, is_active, is_in_house (the in-house maintenance team, created at setup) |
+| `vendors` | name, contact_name, phone, email, services (text[] — replaces a separate `vendor_services` table), contract_status, kyc_status, rating, is_active, is_in_house (in-house: the team, created at setup, or a staff member), is_individual (a named in-house staff member without a login) |
 
 ### 2.2 Occupancy
 

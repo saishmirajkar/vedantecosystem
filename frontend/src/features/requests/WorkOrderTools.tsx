@@ -12,16 +12,19 @@ import { PhotoInput } from "@/components/PhotoInput";
 
 export interface Assignee { assignee_user_id: string | null; vendor_id: string | null }
 
-interface Partner { vendor_id: string; name: string; kind: "in-house team" | "vendor"; services: string[]; open_jobs: number }
+interface Partner { vendor_id: string; name: string; kind: "in-house team" | "in-house staff" | "vendor"; services: string[]; open_jobs: number }
 
-/** The in-house team first, then active vendor firms, with open job counts. Values are "v:<id>". */
+const skills = (p: Partner) => (p.services.length ? `, ${p.services.map((s) => s.replace(/_/g, " ")).join(", ")}` : "");
+
+/** The in-house team, its named members, then active vendor firms, with open job counts. Values are "v:<id>".
+ *  The manager adds people and firms on the Team & vendors page. */
 export function useAssignees() {
   const { projectId } = useAuth();
   const partners = useList<Partner>("assignees", `/projects/${projectId ?? ""}/work-order-assignees`, undefined, { enabled: Boolean(projectId) });
   const options = (partners.rows ?? []).map((p) => ({
     value: `v:${p.vendor_id}`,
-    label: p.kind === "in-house team" ? `${p.name} (${p.open_jobs} open)`
-      : `${p.name} · vendor${p.services.length ? `, ${p.services.join(", ")}` : ""} (${p.open_jobs} open)`,
+    label: p.kind === "in-house team" ? `${p.name}, anyone (${p.open_jobs} open)`
+      : `${p.name} · ${p.kind === "vendor" ? "vendor" : "in-house"}${skills(p)} (${p.open_jobs} open)`,
   }));
   return { options };
 }
@@ -51,6 +54,7 @@ export function JobSteps({ w, onDone }: { w: Row; onDone?: () => void }) {
     act.run(async () => { await fn(); close?.(); onDone?.(); }, msg);
   if (!isRecordedJob(w)) return null;
   const who = String(w.vendor_name ?? (w.vendor_in_house ? "The in-house team" : "The vendor"));
+  const billLabel = w.vendor_in_house ? "Cost of materials (optional)" : "Vendor's bill (optional)";
   return (
     <div className="flex min-w-[11rem] flex-wrap items-center gap-1.5">
       {["assigned", "paused"].includes(s) && <>
@@ -78,7 +82,7 @@ export function JobSteps({ w, onDone }: { w: Row; onDone?: () => void }) {
             completion_notes: notes, actual_cost: cost || null, after_photo_ids: photos }), "Recorded. The resident will be asked to confirm the fix.", () => setDone(false))}>
             Record as done</Button>}>
           <Field label="What was done"><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
-          <Field label={w.vendor_in_house ? "Cost of materials (optional)" : "Vendor's bill (optional)"} hint="Not shown to residents."><Input type="number" min={0} step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
+          <Field label={billLabel} hint="Not shown to residents."><Input type="number" min={0} step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
           <PhotoInput label="Photos (optional)" unitId={w.unit_id ? String(w.unit_id) : null}
             projectId={String(w.project_id)} value={photos} onChange={setPhotos} />
           <Feedback error={act.error} notice={null} />

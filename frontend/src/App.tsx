@@ -23,6 +23,7 @@ const ConciergeQueue = lazy(() => import("@/pages/manager/ConciergeQueue"));
 const Collections = lazy(() => import("@/pages/manager/Collections"));
 const Approvals = lazy(() => import("@/pages/Approvals"));
 const Portfolio = lazy(() => import("@/pages/owner/Portfolio"));
+const Team = lazy(() => import("@/pages/manager/Team"));
 const TechnicianJobs = lazy(() => import("@/pages/staff/TechnicianJobs"));
 const Gate = lazy(() => import("@/pages/staff/Gate"));
 const GateLog = lazy(() => import("@/pages/staff/GateLog"));
@@ -67,7 +68,7 @@ export default function App() {
         {section("resident", "/r", [["", <ResidentHome />], ["requests", <ResidentRequests />], ["community", <ResidentCommunity />],
           ["services", <ResidentServices />], ["household", <ResidentHousehold />], ["concierge", <ResidentConcierge />],
           ["billing", <ResidentBilling />], ["ai", <CommandCenter />]])}
-        {section("manager", "/m", [["", <ManagerDashboard />], ["requests", <ManagerRequests />], ["work-orders", <WorkOrders />],
+        {section("manager", "/m", [["", <ManagerDashboard />], ["requests", <ManagerRequests />], ["work-orders", <WorkOrders />], ["team", <Team />],
           ["community", <ManagerCommunity />], ["services", <DaySheet />], ["concierge", <ConciergeQueue />], ["billing", <Collections />],
           ["approvals", <Approvals />], ["ai", <CommandCenter />]])}
         {section("owner", "/o", [["", <Portfolio />], ["approvals", <Approvals />], ["ai", <CommandCenter />]])}

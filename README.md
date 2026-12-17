@@ -3,16 +3,20 @@
 > **Vedant edition** (branch `vedant-developers`). This branch is the platform on `main`, branded for Vedant Developers
 > and Builders, with one change to how repairs are run:
 > * There are no **helpdesk**, **vendor** or **technician** logins. The facility manager triages requests and gives each
->   job to the **in-house maintenance team** (created at setup) or a vendor firm. Nobody from either signs in: the
->   manager records the visit time, start and completion (`Work orders` and the request view: *Set visit*,
+>   job to a named member of the **in-house team**, the in-house team as a whole, or a vendor firm. None of them signs
+>   in: the manager records the visit time, start and completion (`Work orders` and the request view: *Set visit*,
 >   *Work started*, *Work finished*).
+> * The manager adds in-house staff by name (phone and skills optional) and vendor firms on **Manager → Team &
+>   vendors**, edits them, and deactivates them when they leave. Everyone listed there appears in the *Assign* list
+>   with their open job count. A name can be on the list only once.
 > * Residents and tenants follow every request step by step: received, accepted, assigned (the in-house team or the
->   vendor firm), visit time, work started, fixed, confirmed, with a plain history. Costs, internal notes
+>   vendor firm; a staff member by first name only), visit time, work started, fixed, confirmed, with a plain history. Costs, internal notes
 >   and staff contact details are never shown to them. They are notified at each step.
 > * Overdue requests escalate to the facility managers first, then to the developer owner.
-> * Upgrading an existing installation: `alembic upgrade head` (migrations `0003` and `0004`) switches off existing
->   helpdesk, vendor and technician grants (kept as history) and moves active technician jobs and maintenance
->   schedules to the in-house team.
+> * Upgrading an existing installation: `alembic upgrade head` (migrations `0003` to `0005`) switches off existing
+>   helpdesk, vendor and technician grants (kept as history), creates the in-house team, and turns every former
+>   technician into a named in-house staff member (same name, phone and skills) who keeps their open jobs and
+>   maintenance schedules.
 >
 > The demo data stays synthetic ("Demo Residency"); only the company name is Vedant's.
 
