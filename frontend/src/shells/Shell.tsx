@@ -6,6 +6,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { get, post, type Page } from "@/lib/api";
 import { useAuth, type Shell as ShellKey } from "@/lib/auth";
 import { dateTime } from "@/lib/format";
+import { notificationTarget } from "@/lib/links";
 import { Badge, Modal } from "@/components/ui";
 import { AiLauncher } from "@/features/ai/Launcher";
 import { NAV, SHELL_HOME, SHELL_LABEL } from "./nav";
@@ -16,11 +17,18 @@ interface Notification { id: string; title: string; body: string | null; link: s
 function Notifications() {
   const [open, setOpen] = useState(false);
   const qc = useQueryClient();
+  const { shell } = useAuth();
+  const navigate = useNavigate();
   const q = useQuery({ queryKey: ["notifications"], queryFn: () => get<Page<Notification> & { unread: number }>(
     "/notifications", { page_size: 20 }), refetchInterval: 60_000 });
   const readAll = useMutation({ mutationFn: () => post("/notifications/read-all"),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] }) });
   const unread = q.data?.unread ?? 0;
+  const go = (n: Notification, to: string) => {
+    setOpen(false);
+    if (!n.read_at) void post(`/notifications/${n.id}/read`).then(() => qc.invalidateQueries({ queryKey: ["notifications"] }));
+    navigate(to);
+  };
   return (
     <>
       <button onClick={() => setOpen(true)} aria-label={`Notifications, ${unread} unread`}
@@ -32,13 +40,20 @@ function Notifications() {
         footer={unread > 0 ? <button className="text-sm font-medium text-ink underline underline-offset-4" onClick={() => readAll.mutate()}>Mark all read</button> : undefined}>
         {(q.data?.items ?? []).length === 0 && <p className="text-sm text-slate-500">You're all caught up.</p>}
         <ul className="divide-y divide-black/[.06]">
-          {(q.data?.items ?? []).map((n) => (
-            <li key={n.id} className="py-2">
+          {(q.data?.items ?? []).map((n) => {
+            const to = notificationTarget(n.link, shell);
+            const text = <>
               <p className={clsx("text-sm", !n.read_at && "font-semibold")}>{n.title}</p>
               {n.body && <p className="text-sm text-slate-600">{n.body}</p>}
               <p className="text-xs text-slate-400">{dateTime(n.created_at)}</p>
-            </li>
-          ))}
+            </>;
+            return (
+              <li key={n.id} className="py-2">
+                {to ? <button type="button" onClick={() => go(n, to)}
+                  className="-mx-2 block w-[calc(100%+1rem)] rounded-[10px] px-2 py-1 text-left hover:bg-cell">{text}</button> : text}
+              </li>
+            );
+          })}
         </ul>
       </Modal>
     </>

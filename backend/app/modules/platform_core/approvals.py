@@ -122,7 +122,7 @@ def decide(db: Session, ctx: AccessContext, approval_id: uuid.UUID, *, approve: 
             handler.on_reject(db, ctx, a)
         audit(db, ctx, "approval.rejected", "action_approval", a.id, project_id=a.project_id, changes={"note": note})
         notify(db, [a.requested_by], title=f"Rejected: {a.title}", body=note, category="approval",
-               project_id=a.project_id, entity_type="action_approval", entity_id=a.id)
+               project_id=a.project_id, link=f"/approvals/{a.id}", entity_type="action_approval", entity_id=a.id)
         db.flush()
         return a
     a.status = "approved"
@@ -137,7 +137,8 @@ def decide(db: Session, ctx: AccessContext, approval_id: uuid.UUID, *, approve: 
     audit(db, ctx, f"approval.{a.status}", "action_approval", a.id, project_id=a.project_id,
           changes={"note": note, "result": a.execution_result})
     notify(db, [a.requested_by], title=f"Approved: {a.title}" if a.status == "executed" else f"Approval failed: {a.title}",
-           category="approval", project_id=a.project_id, entity_type="action_approval", entity_id=a.id)
+           body=note, category="approval", project_id=a.project_id, link=f"/approvals/{a.id}",
+           entity_type="action_approval", entity_id=a.id)
     db.flush()
     return a
 

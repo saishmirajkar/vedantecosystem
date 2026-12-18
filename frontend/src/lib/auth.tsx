@@ -35,7 +35,7 @@ export interface Meta {
   environment: string;
 }
 
-interface AuthState {
+export interface AuthState {
   ready: boolean;
   me: Me | null;
   meta: Meta | undefined;
@@ -52,6 +52,8 @@ interface AuthState {
 }
 
 const Ctx = createContext<AuthState | null>(null);
+/** Exposed so component tests can render with a fixed signed-in user. */
+export const AuthContext = Ctx;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();

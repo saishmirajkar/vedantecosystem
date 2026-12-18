@@ -361,6 +361,19 @@ Living record of progress. Updated at the end of every phase.
     `login` status on occupancy rows, `HouseholdMember.user` relationship. Phone numbers are normalised when people
     are created and at sign-in (`normalize_phone`, `DEFAULT_PHONE_PREFIX=+91`): before, a number typed with spaces
     or without `+91` could not be used to sign in.
+  * **Owners approve tenants on Home (2026-12-18).** A tenant added by the manager to an owned flat waits for the
+    owner, but residents had no approvals page and the notification link (`/approvals/{id}`) led nowhere. The
+    resident Home page now starts with a *Waiting for your approval* card (pending approvals whose
+    `approver_user_id` is the signed-in user; tenant, lease start, requested by; Approve / Reject with an optional
+    note and the `params_hash`). It refreshes only the approvals, notifications and the signed-in user afterwards.
+    Notifications are now clickable in every workspace through `notificationTarget` (`src/lib/links.ts`): approvals
+    go to Home for residents and to *Approvals* for managers and owners; tickets, work orders, jobs, billing,
+    community, visitors, household, concierge and services links go to the matching page, and links a workspace
+    has no page for stay plain. Server: `ApprovalOut.approver_user_id`; tenant approvals record `tenant_name` and
+    `unit_number`; approval outcome notifications carry the link and the decision note. Also: an owner who no
+    longer lives in the flat (it is rented out) no longer loads household data on Home or sees the Household menu
+    entry (it returned 404 for them); the demo seed starts milk subscriptions on the first open day, so seeding
+    after the 21:00 cut-off no longer fails.
 
 ## Pending
 
@@ -400,6 +413,19 @@ Fixed during Step 3 testing:
 * Marking another user's notification read returned 204 — now 404.
 
 ## Test results
+
+Vedant edition, owner approval on Home (2026-12-18): `pytest` → **179 passed, 1 skipped** (new: owner sees the
+request addressed to them with the tenant's name, approves it, the tenant is active on the Residents list, signs in
+to the flat and gets *Welcome to A-102*, the manager gets *Approved*; owner rejects with a note, the tenant
+disappears from the list, the manager gets the note, a decided request cannot be approved, the flat can be offered
+again). `ruff` clean; `tsc`, build clean; `vitest` **17 passed** (new `OwnerApprovals.test.tsx`: the card renders
+only the named approver's pending requests and nothing when there are none, the summary line, the decision body,
+and notification links per workspace; rendered with `react-dom/server`, no new dependencies). Browser on the demo
+data, twice: manager adds an owner to a vacant flat, the owner sets a password, manager adds a tenant, the owner
+opens the notification from another page and lands on Home with the card; approve → tenant Active on the
+manager's Residents page, tenant signs in to the flat with the *Welcome* notification, the manager's *Approved*
+notification opens Approvals; reject with a note → no tenant on the flat and the note reaches the manager. No HTTP
+or page errors; smoke, flows, Vedant and Residents scripts still pass.
 
 Vedant edition, Residents page (2026-12-18): `pytest` → **178 passed, 1 skipped** (new `test_residents_admin.py`:
 owner added with a link signs in, tenant link and owner approval, new link replaces the old one and is refused once

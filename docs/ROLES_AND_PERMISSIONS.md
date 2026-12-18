@@ -111,7 +111,8 @@ completion (field staff and vendors have no login). Managers add and deactivate 
 roles; `0005` turns each former technician into a named in-house staff member who keeps their jobs and schedules.
 Residents are added by the facility manager (or the developer owner) on *Residents* (`view_residents` to see it,
 `manage_occupancy` to add or end owners, tenants and family; sign-in status is shown only to them). A tenant added
-by the manager waits for the owner's approval, as before. Clients can
+by the manager waits for the owner's approval, as before; the owner approves or rejects it on their Home page
+(only requests that name them as the approver are shown there). Clients can
 still define their own roles through the roles API (a field role with `update_work_order` keeps the visit-code and
 after-photo checks).
 

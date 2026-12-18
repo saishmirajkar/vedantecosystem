@@ -15,6 +15,11 @@
 >   link the manager copies or sends on WhatsApp; it opens a *Set your password* page, and the resident then signs in
 >   with that number or email. *New sign-in link* replaces a lost or expired one. A 10-digit number is read as Indian
 >   (`DEFAULT_PHONE_PREFIX`, default `+91`), so residents can sign in with or without `+91`.
+> * When the manager adds a tenant to a flat that has an owner, the owner decides on their **Home** page: a *Waiting
+>   for your approval* card shows the tenant, lease start and who asked, with *Approve* / *Reject* and an optional
+>   note. Approving activates the tenant (who gets a *Welcome* notification and can sign in to the flat); rejecting
+>   tells the manager, with the note. Notifications open the matching page in each workspace (an approval opens Home
+>   for residents and *Approvals* for staff).
 > * Residents and tenants follow every request step by step: received, accepted, assigned (the in-house team or the
 >   vendor firm; a staff member by first name only), visit time, work started, fixed, confirmed, with a plain history. Costs, internal notes
 >   and staff contact details are never shown to them. They are notified at each step.

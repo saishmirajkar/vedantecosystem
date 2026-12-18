@@ -221,6 +221,7 @@ def create_tenancy(db: Session, ctx: AccessContext, data: TenancyIn) -> tuple[Te
         else:
             a = request_approval(db, ctx, action_type="tenancy.activate", title=f"Tenant onboarding for {unit.unit_number}",
                                  params={"tenancy_id": str(t.id), "tenant_user_id": str(tenant.id),
+                                         "tenant_name": tenant.full_name, "unit_number": unit.unit_number,
                                          "permissions": perms, "lease_start": str(data.lease_start)},
                                  required_permission="manage_household", project_id=unit.project_id, unit_id=unit.id,
                                  entity_type="tenancy", entity_id=t.id, approver_user_id=owner.user_id,

@@ -615,6 +615,7 @@ class ApprovalOut(ORM):
     project_id: uuid.UUID | None
     unit_id: uuid.UUID | None
     requested_by: uuid.UUID | None
+    approver_user_id: uuid.UUID | None = None
     required_permission: str
     status: str
     decided_by: uuid.UUID | None

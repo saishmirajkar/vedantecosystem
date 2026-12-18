@@ -458,9 +458,13 @@ def _services(c: Ctx) -> None:
     subscribers.insert(0, (str(c.units[0]["id"]), c.users["resident"]))
     for unit_id, person in subscribers:
         qty = str(c.rng.choice([1, 1, 2]))
-        c.call("POST", "/services/subscriptions", person, {"unit_id": unit_id, "catalog_item_id": catalog["Toned milk"]["id"],
-                                                          "quantity": qty, "frequency": "daily", "start_date": start,
-                                                          "expected_unit_total": _total(catalog["Toned milk"], qty)})
+        body = {"unit_id": unit_id, "catalog_item_id": catalog["Toned milk"]["id"], "quantity": qty, "frequency": "daily",
+                "start_date": start, "expected_unit_total": _total(catalog["Toned milk"], qty)}
+        r = c.call("POST", "/services/subscriptions", person, body, expect=(201, 422))
+        if isinstance(r, dict) and "error" in r:
+            # Seeding after the milkman's cut-off (21:00): tomorrow is closed, start on the first open day.
+            start = str(r["error"].get("details", {}).get("earliest") or c.today + timedelta(days=2))
+            c.call("POST", "/services/subscriptions", person, {**body, "start_date": start})
         subs += 1
     later = str(c.today + timedelta(days=2))
     orders = 0

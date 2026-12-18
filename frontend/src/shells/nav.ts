@@ -11,7 +11,7 @@ export const NAV: Record<Shell, NavItem[]> = {
     { to: "/r/requests", label: "Requests", icon: Wrench },
     { to: "/r/community", label: "Community", icon: Users },
     { to: "/r/services", label: "Services", icon: ShoppingBasket },
-    { to: "/r/household", label: "Household", icon: Building2 },
+    { to: "/r/household", label: "Household", icon: Building2, perm: "view_household" },
     { to: "/r/concierge", label: "Concierge", icon: ConciergeBell },
     { to: "/r/billing", label: "Dues", icon: CreditCard },
     { to: "/r/ai", label: "AI assistant", icon: Bot, perm: "access_ai_command_center" },

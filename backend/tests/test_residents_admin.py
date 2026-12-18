@@ -61,6 +61,57 @@ def test_tenant_gets_a_link_and_the_owner_approves(client, world):
     assert t["status"] == "pending_owner_approval" and t["invite_link"]
     assert _row(client, world, "A-102")["tenant"]["status"] == "pending_owner_approval"
 
+    # The owner sees it addressed to them, with the tenant's name and lease start, and a link to their Home card.
+    a = _my_pending(client, world.res_a2)
+    assert a["params"]["tenant_name"] == "Kunal Shah" and a["params"]["lease_start"] == str(date.today())
+    assert a["approver_user_id"] == str(world.res_a2.id) and a["can_decide"]
+    assert any(n["link"] == f"/approvals/{a['id']}" for n in _notes(client, world.res_a2))
+    r = client.post(f"/api/v1/approvals/{a['id']}/approve", headers=headers(world.res_a2),
+                    json={"note": "Welcome", "params_hash": a["params_hash"]})
+    assert r.status_code == 200 and r.json()["status"] == "executed", r.text
+
+    row = _row(client, world, "A-102")
+    assert row["tenant"]["status"] == "active" and row["status"] == "tenanted"
+    _accept(client, t["invite_link"])
+    login = client.post("/api/v1/auth/login", json={"identifier": "9500000002", "password": PW}).json()
+    tenant_h = {"Authorization": f"Bearer {login['access_token']}"}
+    me = client.get("/api/v1/auth/me", headers=tenant_h).json()
+    assert [u["unit_number"] for u in me["units"]] == ["A-102"]
+    assert any(g["role_key"] == "tenant" for g in me["grants"])
+    assert any(n["title"] == "Welcome to A-102" for n in _notes(client, None, tenant_h))
+    assert any(n["title"].startswith("Approved:") for n in _notes(client, world.mgr_a))
+
+
+def test_the_owner_rejects_a_tenant(client, world):
+    r = client.post("/api/v1/tenancies", headers=headers(world.mgr_a), json={
+        "unit_id": str(world.ua2.id), "full_name": "Ravi Kumar", "phone": "+919500000009",
+        "lease_start": str(date.today())})
+    assert r.status_code == 201, r.text
+    a = _my_pending(client, world.res_a2)
+    r = client.post(f"/api/v1/approvals/{a['id']}/reject", headers=headers(world.res_a2),
+                    json={"note": "Not this one", "params_hash": a["params_hash"]})
+    assert r.status_code == 200 and r.json()["status"] == "rejected", r.text
+    row = _row(client, world, "A-102")
+    assert row["tenant"] is None and row["status"] != "tenanted"
+    assert any(n["title"].startswith("Rejected:") and n["body"] == "Not this one" for n in _notes(client, world.mgr_a))
+    assert client.post(f"/api/v1/approvals/{a['id']}/approve", headers=headers(world.res_a2),
+                       json={"params_hash": a["params_hash"]}).status_code == 409
+    # The flat can be offered to someone else afterwards.
+    again = client.post("/api/v1/tenancies", headers=headers(world.mgr_a), json={
+        "unit_id": str(world.ua2.id), "full_name": "Sara Ali", "phone": "+919500000010", "lease_start": str(date.today())})
+    assert again.status_code == 201, again.text
+
+
+def _my_pending(client, owner):
+    items = client.get("/api/v1/approvals", headers=headers(owner), params={"status": "pending"}).json()["items"]
+    mine = [x for x in items if x["approver_user_id"] == str(owner.id) and x["action_type"] == "tenancy.activate"]
+    assert len(mine) == 1, items
+    return mine[0]
+
+
+def _notes(client, user, h=None):
+    return client.get("/api/v1/notifications", headers=h or headers(user)).json()["items"]
+
 
 def test_send_the_link_again(client, db, world):
     flat = _vacant(db, world, "A-104")

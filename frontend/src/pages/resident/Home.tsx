@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { useGet, useList, type Row } from "@/lib/data";
 import { dueLabel, money } from "@/lib/format";
 import { Empty, StatusBadge } from "@/components/ui";
+import { OwnerApprovalsCard } from "@/features/approvals/OwnerApprovals";
 import {
   BoardAction, BoardGrid, CardHead, CardLink, Chip, Figure, MESH, Note, SIGNAL, SignalBoard, SignalCard, SignalRings, SignalTile,
   StatusPill,
@@ -23,7 +24,9 @@ export default function ResidentHome() {
   const srs = useList("srs", "/service-requests", { unit_id: unitId, page_size: 5 }, { enabled: !!unitId });
   const notices = useList("notices", "/notices", { project_id: unit?.project_id }, { enabled: !!unit });
   const subs = useList("subs", "/services/subscriptions", { unit_id: unitId, status: "active" }, { enabled: !!unitId });
-  const reminders = useList("reminders", "/household-reminders", { unit_id: unitId }, { enabled: !!unitId });
+  // An owner who does not live in the flat (for example once it is rented out) has no household access.
+  const household = can("view_household");
+  const reminders = useList("reminders", "/household-reminders", { unit_id: unitId }, { enabled: !!unitId && household });
   const gate = useList("gate-mine", "/gate/entries", { unit_id: unitId, page_size: 10 }, { enabled: !!unitId, refetchInterval: 20_000 });
   const waiting = (gate.rows ?? []).filter((e) => e.approval_status === "pending");
   const act = useAct();
@@ -49,6 +52,8 @@ export default function ResidentHome() {
       </>}
     >
       <BoardGrid className="mt-7">
+        {/* A request that needs this resident's decision, such as a tenant for a flat they own. */}
+        <OwnerApprovalsCard />
         {/* Someone is waiting at the gate: this comes first and stays actionable. */}
         {waiting.length > 0 && (
           <SignalCard background={MESH.rose} grain dark delay={0.04} className="md:col-span-12">
@@ -82,7 +87,7 @@ export default function ResidentHome() {
               <Figure value={subs.rows ? String(subs.rows.length) : "…"} size="sm" delay={0.3} />
             </SignalTile>
             <SignalTile label="Reminders" state={SIGNAL.stone} delay={0.26} footnote={<Link to="/r/household" className="underline-offset-2 hover:underline">household</Link>}>
-              <Figure value={reminders.rows ? String(activeReminders) : "…"} size="sm" delay={0.35} />
+              <Figure value={!household ? "—" : reminders.rows ? String(activeReminders) : "…"} size="sm" delay={0.35} />
             </SignalTile>
             <SignalTile label="Notices" state={(notices.rows ?? []).some((n) => n.is_urgent) ? SIGNAL.amber : SIGNAL.stone} delay={0.32}
               footnote={<Link to="/r/community" className="underline-offset-2 hover:underline">community</Link>}>
