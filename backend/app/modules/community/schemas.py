@@ -155,11 +155,22 @@ class VisitorPassIn(BaseModel):
     single_use: bool = True
     max_uses: int | None = Field(None, ge=1, le=100)
     notes: str | None = Field(None, max_length=255)
+    # Several days: give both. The guest may enter any number of times within these hours on each day.
+    daily_start: time | None = None
+    daily_end: time | None = None
 
     @model_validator(mode="after")
     def _check(self):
         if self.valid_from and self.valid_until and self.valid_until <= self.valid_from:
             raise ValueError("valid_until must be after valid_from")
+        if (self.daily_start is None) != (self.daily_end is None):
+            raise ValueError("Give both daily hours, or neither")
+        if self.daily_start is not None:
+            if self.daily_end <= self.daily_start:
+                raise ValueError("The daily end time must be after the start time")
+            if not (self.valid_from and self.valid_until):
+                raise ValueError("A several-day pass needs its first and last day")
+            self.single_use = False  # one visit a day at least, so never single use
         return self
 
 
@@ -175,6 +186,8 @@ class VisitorPassOut(ORM):
     vehicle_number: str | None
     valid_from: datetime
     valid_until: datetime
+    daily_start: time | None = None
+    daily_end: time | None = None
     single_use: bool
     max_uses: int | None
     use_count: int

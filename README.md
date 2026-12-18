@@ -20,14 +20,20 @@
 >   note. Approving activates the tenant (who gets a *Welcome* notification and can sign in to the flat); rejecting
 >   tells the manager, with the note. Notifications open the matching page in each workspace (an approval opens Home
 >   for residents and *Approvals* for staff).
+> * Residents give a guest a **several-day visitor pass** (Community → Visitors → *Several days*): first and last day
+>   (up to 30 days) and the hours each day, e.g. 20–23 Dec, 10:00–22:00. The guest uses the same code or QR every day
+>   and can come in any number of times within those hours; the gate sees *Several-day pass · day 2 of 4 · 10:00–22:00
+>   daily · entered 3 times before* and the server refuses the code outside the hours (the guard can still use the
+>   walk-in flow, which asks the resident). The resident's list shows the dates, hours and how many times the pass was
+>   used, and they can revoke it at any time. One-day passes work as before.
 > * Residents and tenants follow every request step by step: received, accepted, assigned (the in-house team or the
 >   vendor firm; a staff member by first name only), visit time, work started, fixed, confirmed, with a plain history. Costs, internal notes
 >   and staff contact details are never shown to them. They are notified at each step.
 > * Overdue requests escalate to the facility managers first, then to the developer owner.
-> * Upgrading an existing installation: `alembic upgrade head` (migrations `0003` to `0005`) switches off existing
+> * Upgrading an existing installation: `alembic upgrade head` (migrations `0003` to `0006`) switches off existing
 >   helpdesk, vendor and technician grants (kept as history), creates the in-house team, and turns every former
 >   technician into a named in-house staff member (same name, phone and skills) who keeps their open jobs and
->   maintenance schedules.
+>   maintenance schedules. `0006` adds the daily hours of several-day visitor passes.
 >
 > The demo data stays synthetic ("Demo Residency"); only the company name is Vedant's.
 

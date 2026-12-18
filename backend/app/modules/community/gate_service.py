@@ -69,7 +69,14 @@ def create_pass(db: Session, ctx: AccessContext, data: VisitorPassIn) -> Visitor
     s = project_settings(db, unit.project_id)
     zone = tz(project_timezone(db, unit.project_id))
     now = utcnow()
-    if data.valid_from or data.valid_until:
+    if data.daily_start is not None and data.daily_end is not None and data.valid_from and data.valid_until:
+        # Several days: from the first day's opening to the last day's closing, in the project's time zone.
+        first, last = data.valid_from.astimezone(zone).date(), data.valid_until.astimezone(zone).date()
+        if last < first:
+            raise ValidationFailed("The last day must be on or after the first day")
+        valid_from = datetime.combine(first, data.daily_start, tzinfo=zone)
+        valid_until = datetime.combine(last, data.daily_end, tzinfo=zone)
+    elif data.valid_from or data.valid_until:
         valid_from = data.valid_from or now
         valid_until = data.valid_until or valid_from + timedelta(hours=6)
     else:
@@ -89,7 +96,8 @@ def create_pass(db: Session, ctx: AccessContext, data: VisitorPassIn) -> Visitor
             project_id=unit.project_id, tower_id=unit.tower_id, unit_id=unit.id, created_by=ctx.user_id,
             pass_type=data.pass_type, guest_name=data.guest_name.strip(), guest_phone=data.guest_phone,
             guest_count=data.guest_count, vehicle_number=(data.vehicle_number or "").upper() or None,
-            valid_from=valid_from, valid_until=valid_until, single_use=data.single_use,
+            valid_from=valid_from, valid_until=valid_until, daily_start=data.daily_start, daily_end=data.daily_end,
+            single_use=data.single_use,
             max_uses=None if data.single_use else data.max_uses, code=random_numeric_code(s.community.gate_code_digits),
             token=new_opaque_token(24), status="active", notes=data.notes)
         try:
@@ -103,7 +111,8 @@ def create_pass(db: Session, ctx: AccessContext, data: VisitorPassIn) -> Visitor
     if p is None:
         raise ValidationFailed("Could not allocate a gate code; try again")
     audit(db, ctx, "visitor_pass.created", "visitor_pass", p.id, project_id=p.project_id,
-          changes={"unit": unit.unit_number, "type": p.pass_type, "valid_until": p.valid_until})
+          changes={"unit": unit.unit_number, "type": p.pass_type, "valid_from": p.valid_from, "valid_until": p.valid_until,
+                   "daily": f"{p.daily_start:%H:%M}-{p.daily_end:%H:%M}" if p.daily_start else None})
     return p
 
 
@@ -198,30 +207,51 @@ def _find_pass(db: Session, project_id: uuid.UUID, code: str | None, token: str 
     return db.execute(stmt).scalar_one_or_none()
 
 
-def _pass_problem(p: VisitorPass | None, now: datetime) -> str | None:
+def _pass_problem(p: VisitorPass | None, now: datetime, zone: Any = None) -> str | None:
     if p is None:
         return "No matching pass"
     if p.status != "active":
         return f"Pass is {p.status}"
-    if now < p.valid_from:
-        return "Pass is not valid yet"
     if now > p.valid_until:
         return "Pass has expired"
+    if p.daily_start is not None and p.daily_end is not None:
+        zone = zone or tz(None)
+        if now.astimezone(zone).date() < p.valid_from.astimezone(zone).date():
+            return f"Pass is valid from {p.valid_from.astimezone(zone):%d %b}"
+        if not (p.daily_start <= now.astimezone(zone).time() <= p.daily_end):
+            return f"Pass is valid only between {p.daily_start:%H:%M} and {p.daily_end:%H:%M} each day"
+    if now < p.valid_from:
+        return "Pass is not valid yet"
     if not p.single_use and p.max_uses and p.use_count >= p.max_uses:
         return "Pass has no uses left"
     return None
+
+
+def _zone(db: Session, project_id: uuid.UUID):
+    return tz(project_timezone(db, project_id))
 
 
 def verify(db: Session, ctx: AccessContext, project_id: uuid.UUID, code: str | None, token: str | None
            ) -> dict[str, Any]:
     ctx.require(GATE_PERM, project_id=project_id)
     p = _find_pass(db, project_id, code, token)
-    problem = _pass_problem(p, utcnow())
+    now, zone = utcnow(), _zone(db, project_id)
+    problem = _pass_problem(p, now, zone)
     audit(db, ctx, "gate.pass_verified", "visitor_pass", p.id if p else None, project_id=project_id,
           changes={"valid": problem is None, "reason": problem})
     if problem:
         return {"valid": False, "reason": problem}
-    return {"valid": True, "pass": pass_out(db, ctx, p)}
+    out: dict[str, Any] = {"valid": True, "pass": pass_out(db, ctx, p)}
+    if p.daily_start is not None:
+        day_of, days = pass_day(p, now, zone)
+        out.update(day_of=day_of, days=days)
+    return out
+
+
+def pass_day(p: VisitorPass, now: datetime, zone: Any) -> tuple[int, int]:
+    """Which day of a several-day pass `now` falls on, and how many days it covers (local dates)."""
+    first, last = p.valid_from.astimezone(zone).date(), p.valid_until.astimezone(zone).date()
+    return (now.astimezone(zone).date() - first).days + 1, (last - first).days + 1
 
 
 # ===================================================================================================== entries
@@ -245,7 +275,7 @@ def log_entry(db: Session, ctx: AccessContext, data: GateEntryIn) -> GateEntry:
     expected_exit = now + timedelta(minutes=data.expected_minutes) if data.expected_minutes else None
     if data.code or data.token:
         p = _find_pass(db, data.project_id, data.code, data.token, lock=True)
-        problem = _pass_problem(p, now)
+        problem = _pass_problem(p, now, _zone(db, data.project_id))
         if problem:
             raise ValidationFailed(problem)
         p.use_count += 1

@@ -6,6 +6,7 @@ import { date, dateTime, humanize, localDateTime, money, todayISO } from "@/lib/
 import { useAct } from "@/lib/mutate";
 import { Badge, Button, Card, DataTable, Empty, Field, Input, Modal, PageHeader, Select, StatusBadge, Tabs, Textarea } from "@/components/ui";
 import { Feedback } from "@/components/Feedback";
+import { dayCount, entriesLabel, isSeveralDay, passWindowLabel, severalDayBody, severalDayProblem } from "@/features/visitors/passWindow";
 import { Qr } from "@/components/Qr";
 
 type Tab = "notices" | "events" | "polls" | "amenities" | "visitors" | "incidents";
@@ -149,12 +150,19 @@ function Amenities({ projectId, unitId }: { projectId: string; unitId: string })
 
 function Visitors({ unitId }: { unitId: string }) {
   const passes = useList("passes", "/visitor-passes", { unit_id: unitId });
-  const [f, setF] = useState({ guest_name: "", guest_phone: "", pass_type: "guest", day: todayISO(), from: "10:00", until: "22:00", guest_count: 1 });
+  const [f, setF] = useState({ guest_name: "", guest_phone: "", pass_type: "guest", day: todayISO(), from: "10:00", until: "22:00",
+    last: todayISO(2), guest_count: 1 });
+  const [several, setSeveral] = useState(false);
   const [created, setCreated] = useState<Row | null>(null);
   const act = useAct();
+  const range = { first: f.day, last: f.last, from: f.from, until: f.until };
+  const problem = several ? severalDayProblem(range) : null;
+  const days = dayCount(f.day, f.last);
   const create = () => act.run(async () => {
+    const when = several ? severalDayBody(range)
+      : { valid_from: localDateTime(f.day, f.from), valid_until: localDateTime(f.day, f.until) };
     const p = await post<Row>("/visitor-passes", { unit_id: unitId, guest_name: f.guest_name, guest_phone: f.guest_phone || null,
-      pass_type: f.pass_type, guest_count: f.guest_count, valid_from: localDateTime(f.day, f.from), valid_until: localDateTime(f.day, f.until) }, true);
+      pass_type: f.pass_type, guest_count: f.guest_count, ...when }, true);
     setCreated(p);
   }, "Pass created");
   return (
@@ -165,19 +173,37 @@ function Visitors({ unitId }: { unitId: string }) {
           <Field label="Phone (optional)"><Input value={f.guest_phone} onChange={(e) => setF({ ...f, guest_phone: e.target.value })} /></Field>
           <Field label="Type"><Select value={f.pass_type} onChange={(e) => setF({ ...f, pass_type: e.target.value })}
             options={["guest", "delivery", "cab", "service"].map((v) => ({ value: v, label: humanize(v) }))} /></Field>
-          <div className="grid grid-cols-3 gap-2">
-            <Field label="Date"><Input type="date" value={f.day} onChange={(e) => setF({ ...f, day: e.target.value })} /></Field>
-            <Field label="From"><Input type="time" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
-            <Field label="Until"><Input type="time" value={f.until} onChange={(e) => setF({ ...f, until: e.target.value })} /></Field>
+          <div className="flex gap-2" role="group" aria-label="How long">
+            <Button size="sm" variant={several ? "secondary" : "primary"} aria-pressed={!several} onClick={() => setSeveral(false)}>One day</Button>
+            <Button size="sm" variant={several ? "primary" : "secondary"} aria-pressed={several} onClick={() => {
+              setSeveral(true);
+              if (f.last < f.day) setF({ ...f, last: f.day });
+            }}>Several days</Button>
           </div>
-          <Button disabled={!f.guest_name} loading={act.pending} onClick={create}>Create pass</Button>
+          {several ? (<>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="First day"><Input type="date" value={f.day} min={todayISO()} onChange={(e) => setF({ ...f, day: e.target.value })} /></Field>
+              <Field label="Last day"><Input type="date" value={f.last} min={f.day} onChange={(e) => setF({ ...f, last: e.target.value })} /></Field>
+              <Field label="Each day from"><Input type="time" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
+              <Field label="Each day until"><Input type="time" value={f.until} onChange={(e) => setF({ ...f, until: e.target.value })} /></Field>
+            </div>
+            <p className="text-xs text-slate-500">{problem ?? `${days} day${days === 1 ? "" : "s"}. The gate lets ${f.guest_name || "your visitor"} in any number of times between ${f.from} and ${f.until} on these days.`}</p>
+          </>) : (
+            <div className="grid grid-cols-3 gap-2">
+              <Field label="Date"><Input type="date" value={f.day} onChange={(e) => setF({ ...f, day: e.target.value })} /></Field>
+              <Field label="From"><Input type="time" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
+              <Field label="Until"><Input type="time" value={f.until} onChange={(e) => setF({ ...f, until: e.target.value })} /></Field>
+            </div>
+          )}
+          <Button disabled={!f.guest_name || Boolean(problem)} loading={act.pending} onClick={create}>Create pass</Button>
           <Feedback error={act.error} notice={null} />
         </div>
       </Card>
       <Card title="Active passes">
         <DataTable rows={passes.rows} empty="No active passes."
-          columns={[{ key: "guest_name", label: "Visitor" }, { key: "pass_type", label: "Type" }, { key: "valid_from", label: "From" },
-            { key: "valid_until", label: "Until" }, { key: "status", label: "Status" },
+          columns={[{ key: "guest_name", label: "Visitor" }, { key: "pass_type", label: "Type" },
+            { key: "valid_from", label: "When", render: (p) => passWindowLabel(p) },
+            { key: "use_count", label: "Entries", render: (p) => entriesLabel(p) }, { key: "status", label: "Status" },
             { key: "x", label: "", render: (p) => p.status === "active" ? <Button size="sm" variant="ghost"
               onClick={() => act.run(() => post(`/visitor-passes/${String(p.id)}/revoke`), "Pass revoked")}>Revoke</Button> : null }]} />
       </Card>
@@ -187,7 +213,7 @@ function Visitors({ unitId }: { unitId: string }) {
           <div className="flex flex-col items-center gap-3 py-2">
             {created.token ? <Qr value={String(created.token)} /> : null}
             <p className="font-figure text-[52px] leading-none tracking-[0.12em]">{String(created.code ?? "")}</p>
-            <p className="text-xs text-slate-500">Valid {dateTime(String(created.valid_from))} – {dateTime(String(created.valid_until))}</p>
+            <p className="text-xs text-slate-500">Valid {passWindowLabel(created)}{isSeveralDay(created) ? ", any number of entries" : ""}</p>
           </div>
         </Modal>
       )}

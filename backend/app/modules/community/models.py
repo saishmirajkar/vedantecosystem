@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
@@ -97,6 +98,9 @@ class VisitorPass(IdMixin, TimestampMixin, Base):
     __table_args__ = (
         Index("uq_visitor_pass_active_code", "project_id", "code", unique=True,
               postgresql_where=text("status = 'active'")),
+        CheckConstraint("(daily_start IS NULL AND daily_end IS NULL) OR "
+                        "(daily_start IS NOT NULL AND daily_end IS NOT NULL AND daily_end > daily_start)",
+                        name="ck_visitor_pass_daily_hours"),
     )
 
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id"), index=True)
@@ -110,6 +114,9 @@ class VisitorPass(IdMixin, TimestampMixin, Base):
     vehicle_number: Mapped[str | None] = mapped_column(String(32))
     valid_from: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    # Several-day passes: entry only between these local times on each day of [valid_from, valid_until].
+    daily_start: Mapped[time | None] = mapped_column(Time)
+    daily_end: Mapped[time | None] = mapped_column(Time)
     single_use: Mapped[bool] = mapped_column(Boolean, default=True)
     max_uses: Mapped[int | None] = mapped_column(Integer)
     use_count: Mapped[int] = mapped_column(Integer, default=0)

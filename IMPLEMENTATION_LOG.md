@@ -374,6 +374,16 @@ Living record of progress. Updated at the end of every phase.
     longer lives in the flat (it is rented out) no longer loads household data on Home or sees the Household menu
     entry (it returned 404 for them); the demo seed starts milk subscriptions on the first open day, so seeding
     after the 21:00 cut-off no longer fails.
+  * **Several-day visitor passes (2026-12-19).** Passes were one day only. A resident now picks *One day* or *Several
+    days* on Community → Visitors; several days takes a first and last day (up to 30) and daily hours. The resident
+    approves by creating the pass; the gate checks the same code at every visit. Migration `0006` adds
+    `visitor_passes.daily_start`/`daily_end` with a check constraint; `create_pass` stores the window from the first
+    day's opening to the last day's closing in the project time zone and never makes it single-use; `_pass_problem`
+    refuses the code outside the daily hours and before the first day, at verify and at entry (the entry check runs
+    under the row lock as before). The gate shows *Several-day pass · day X of N · hours · entered K times before*;
+    the resident's list and the gate's *Expected today* show the dates, hours and entry count; the share dialog says
+    *any number of entries*. Frontend helpers in `src/features/visitors/passWindow.ts`. Manager approval of long
+    passes was offered as an option and not built.
 
 ## Pending
 
@@ -413,6 +423,18 @@ Fixed during Step 3 testing:
 * Marking another user's notification read returned 204 — now 404.
 
 ## Test results
+
+Vedant edition, several-day visitor passes (2026-12-19): `pytest` → **184 passed, 1 skipped** (new
+`test_multi_day_passes.py`: daily hours checked on every day and in the project time zone, refused before the first
+day and after the last; created with dates normalised to the daily hours and never single-use; validation of end
+before start, one time only, missing dates, more than 30 days and a range already over; the gate lets the same code
+in three times with the pass still active and `day_of`/`days` reported; refused at verify and at entry outside the
+hours). `ruff` clean; `tsc`, build clean; `vitest` **21 passed** (new `passWindow.test.ts`: day count, form checks,
+request body, labels). Browser on the demo data: the form refuses an end time before the start, a resident creates a
+4-day pass (share dialog: *19 Dec – 22 Dec · 00:00–23:59 each day, any number of entries*), the gate verifies it
+twice (*day 1 of 4 … first visit*, then *entered once before*) and logs both entries, the resident's list shows
+*Entered 2 times*, and a pass whose hours exclude the current time is refused with the hours. Smoke, flows and Vedant
+browser checks rerun: pass.
 
 Vedant edition, owner approval on Home (2026-12-18): `pytest` → **179 passed, 1 skipped** (new: owner sees the
 request addressed to them with the tenant's name, approves it, the tenant is active on the Residents list, signs in

@@ -114,6 +114,13 @@ named in-house staff, then vendors, each with `kind` and open job counts),
 `POST /events/{id}/rsvp`, `GET/POST /incidents`, `POST /incidents/{id}/transition`,
 `GET/POST /emergency-contacts`, `GET/PUT /directory/profile`, `GET /directory`.
 
+Several-day visitor passes (Vedant edition): `POST /visitor-passes` with `daily_start` and `daily_end` ("HH:MM", both
+or neither, end after start) plus `valid_from` and `valid_until` (both required). The server stores the first day's
+opening to the last day's closing in the project time zone, at most 30 days, and sets `single_use=false`. At
+`POST /gate/verify` and `POST /gate/entries` the code is refused outside the daily hours ("Pass is valid only between
+10:00 and 22:00 each day") or before the first day ("Pass is valid from 20 Dec"). A valid several-day pass at
+`/gate/verify` also returns `day_of` and `days`; the pass carries `daily_start`, `daily_end` and `use_count`.
+
 ### Billing
 `GET /billing/dues`, `GET /billing/ledger?unit_id=`, `GET /billing/invoices`, `GET /billing/invoices/{id}`,
 `GET/POST /billing/charge-types`, `GET/POST /billing/charge-rules`, `GET/POST /billing/cycles`,

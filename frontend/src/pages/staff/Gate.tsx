@@ -2,12 +2,13 @@ import { useState } from "react";
 import { post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useList, type Row } from "@/lib/data";
-import { dateTime, humanize } from "@/lib/format";
+import { humanize } from "@/lib/format";
 import { useAct } from "@/lib/mutate";
 import { Badge, Button, Card, DataTable, Empty, Field, Input, PageHeader, Select, StatusBadge } from "@/components/ui";
 import { Feedback } from "@/components/Feedback";
+import { entriesLabel, gatePassLine, isSeveralDay, passWindowLabel } from "@/features/visitors/passWindow";
 
-interface Verify { valid: boolean; reason?: string; pass?: Row }
+interface Verify { valid: boolean; reason?: string; pass?: Row; day_of?: number; days?: number }
 
 export default function Gate() {
   const { me, projectId } = useAuth();
@@ -36,6 +37,8 @@ export default function Gate() {
             <div className="mt-3 rounded-[18px] bg-emerald-50 p-4 text-sm">
               <p className="font-semibold text-emerald-800">Valid · {String(result.pass?.guest_name)} → Unit {String(result.pass?.unit_number)}</p>
               <p>{humanize(String(result.pass?.pass_type))} · {String(result.pass?.guest_count)} guest(s)</p>
+              {result.pass && gatePassLine(result.pass, result.day_of, result.days) &&
+                <p className="mt-1 font-medium text-emerald-900" data-several-day>{gatePassLine(result.pass, result.day_of, result.days)}</p>}
               <Button size="sm" className="mt-2" onClick={() => act.run(async () => {
                 await post("/gate/entries", { project_id: pid, ...(code.length > 12 ? { token: code } : { code }) }); setCode(""); setResult(null);
               }, "Entry logged")}>Allow entry</Button>
@@ -78,7 +81,8 @@ export default function Gate() {
       <Card title="Expected today">
         <DataTable rows={expected.rows} empty="No passes expected."
           columns={[{ key: "guest_name", label: "Visitor" }, { key: "unit_number", label: "Unit" }, { key: "pass_type", label: "Type" },
-            { key: "valid_from", label: "From", render: (p) => dateTime(String(p.valid_from)) }, { key: "valid_until", label: "Until", render: (p) => dateTime(String(p.valid_until)) }]} />
+            { key: "valid_from", label: "When", render: (p) => passWindowLabel(p) },
+            { key: "use_count", label: "Entries", render: (p) => isSeveralDay(p) ? entriesLabel(p) : "" }]} />
       </Card>
     </div>
   );
