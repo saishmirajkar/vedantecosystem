@@ -8,6 +8,9 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import func, select
 
+from app.ai_tools import billing as billing_tools
+from app.ai_tools import community, concierge, essential_services, household
+from app.ai_tools import property as property_tools
 from app.ai_tools.actions import ACTIONS
 from app.ai_tools.base import ToolContext, ToolKind, run_tool
 from app.core.utils import local_today, tz
@@ -19,7 +22,7 @@ from app.modules.household.models import DomesticStaffUnitLink, HouseholdReminde
 from app.modules.platform_core.service import project_timezone
 from app.modules.property.models import ServiceRequest, WorkOrder
 from app.orchestrator import approval_manager
-from app.orchestrator.agent_registry import AGENTS, BY_KEY
+from app.orchestrator.agent_registry import AGENTS
 from app.orchestrator.models import AgentExecutionLog
 from tests.factories import ctx_for, headers
 
@@ -28,9 +31,15 @@ D = Decimal
 EXERCISED: set[str] = set()
 
 
+#: The factor agents, plus the pillar toolsets this edition keeps in the backend but does not offer in chat.
+TOOLSETS = {a.key: {t.name: t for t in a.tools} for a in AGENTS} | {
+    m.__name__.rsplit(".", 1)[1]: {t.name: t for t in m.TOOLS}
+    for m in (property_tools, community, essential_services, household, concierge, billing_tools)}
+
+
 def run(db, user, agent, tool, args=None, unit=None):
     tctx = ToolContext(db=db, access=ctx_for(db, user), agent_key=agent, unit_id=unit.id if unit else None)
-    res = run_tool(BY_KEY[agent].tool(tool), tctx, args or {})
+    res = run_tool(TOOLSETS[agent][tool], tctx, args or {})
     return res
 
 
@@ -57,13 +66,13 @@ def test_every_read_tool_runs_cleanly_for_every_role(db, world, who):
     user = getattr(world, who)
     access = ctx_for(db, user)
     ran = 0
-    for agent in AGENTS:
-        for t in agent.available_tools(access):
-            if t.kind != ToolKind.READ or t.has_required_inputs:
+    for key, tools in TOOLSETS.items():
+        for t in tools.values():
+            if t.kind != ToolKind.READ or t.has_required_inputs or not access.has_permission_anywhere(t.permission):
                 continue
-            res = run(db, user, agent.key, t.name)
+            res = run(db, user, key, t.name)
             ran += 1
-            assert res.ok or "unexpectedly" not in (res.error or ""), (agent.key, t.name, res.error)
+            assert res.ok or "unexpectedly" not in (res.error or ""), (key, t.name, res.error)
     errors = db.execute(select(AgentExecutionLog.tool_name, AgentExecutionLog.error).where(
         AgentExecutionLog.user_id == user.id, AgentExecutionLog.status == "error")).all()
     assert not [e for e in errors if "Error" in (e[1] or "")], errors  # no Python exceptions
@@ -204,10 +213,40 @@ def test_community_and_property_drafts(client, db, world):
     assert not other.ok and "Not found" in other.error
 
 
+def test_factor_tools_and_claim_draft(client, db, world):
+    h = headers(world.mgr_a)
+    assert client.post(f"{API}/service-statements", headers=h, json={
+        "project_id": str(world.pa.id), "effective_from": str(today(db, world)), "management_fee": "45",
+        "delegated_authority_limit": "500", "emergency_spend_limit": "1000", "quotes_required_above": "1000",
+        "consultation_required_above": "5000"}).status_code == 201
+    assert client.post(f"{API}/deed-responsibilities", headers=h, json={
+        "project_id": str(world.pa.id), "item": "Windows of each flat", "keywords": ["window"],
+        "responsibility": "homeowner", "deed_reference": "Deed of Conditions, clause 7(a)"}).status_code == 201
+    r = world.res_a1
+    info = run(db, r, "communication", "get_development_info")
+    assert info.ok and info.data["statement"]["delegated_authority_limit"] == "500.00"
+    why = run(db, r, "communication", "explain_repair_responsibility", {"description": "my window is cracked"})
+    assert why.ok and why.data["responsibility"] == "homeowner" and "7(a)" in why.data["deed_reference"]
+    none = run(db, r, "maintenance", "explain_repair_responsibility", {"description": "the moon"})
+    assert none.ok and none.data["match"] is None
+    future = run(db, r, "insurance", "report_insurance_claim_draft", {
+        "peril": "storm", "description": "Slates blown off in the storm", "incident_date":
+        str(today(db, world) + timedelta(days=3))})
+    assert not future.ok
+    claim = confirm(db, r, draft(db, r, "insurance", "report_insurance_claim_draft", {
+        "peril": "storm", "description": "Slates blown off in the storm last night",
+        "incident_date": str(today(db, world))}))
+    assert claim.result["number"]
+    assert run(db, r, "insurance", "get_insurance_claims").data[0]["peril"] == "storm"
+    assert run(db, world.res_x1, "insurance", "get_insurance_claims").data == []
+    overview = run(db, world.mgr_a, "compliance", "get_compliance_overview")
+    assert overview.ok and overview.data["statement_version"] == 1
+    assert not run(db, r, "compliance", "get_compliance_overview").ok  # homeowners do not see the decision log
+
 def test_all_action_types_were_exercised():
     """Runs last in this module: every registered action type went through confirm → execute above (or in the
-    framework tests: booking and visitor pass)."""
-    covered_elsewhere = {"community.book_amenity", "community.create_visitor_pass"}
+    framework tests: complaints). Amenity bookings and visitor passes are not offered in this edition's chat."""
+    covered_elsewhere = {"community.book_amenity", "community.create_visitor_pass", "factoring.raise_complaint"}
     assert set(ACTIONS) - EXERCISED - covered_elsewhere == set()
 
 

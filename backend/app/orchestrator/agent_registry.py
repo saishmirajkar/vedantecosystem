@@ -1,5 +1,5 @@
 """Agent registry: the single list of department agents. Adding an agent = implement a toolset, subclass
-`BaseAgent`, add it here. `sync_registry` mirrors the manifest into the `agents` / `agent_tools` tables."""
+`BaseAgent`, add it here. This edition runs the six property factor agents. `sync_registry` mirrors the manifest into the `agents` / `agent_tools` tables."""
 
 from __future__ import annotations
 
@@ -7,17 +7,11 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.agents.base_agent import BaseAgent
-from app.agents.billing_agent import BillingAgent
-from app.agents.community_agent import CommunityAgent
-from app.agents.concierge_agent import ConciergeAgent
-from app.agents.essential_services_agent import EssentialServicesAgent
-from app.agents.household_agent import HouseholdAgent
-from app.agents.property_agent import PropertyAgent
+from app.agents.factor_agents import FACTOR_AGENTS
 from app.core.scope import AccessContext
 from app.orchestrator.models import Agent, AgentTool
 
-AGENTS: list[BaseAgent] = [PropertyAgent(), CommunityAgent(), EssentialServicesAgent(), HouseholdAgent(),
-                           ConciergeAgent(), BillingAgent()]
+AGENTS: list[BaseAgent] = list(FACTOR_AGENTS)
 BY_KEY: dict[str, BaseAgent] = {a.key: a for a in AGENTS}
 
 
