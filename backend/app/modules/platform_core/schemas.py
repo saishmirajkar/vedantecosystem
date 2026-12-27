@@ -340,7 +340,7 @@ class RoleIn(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     description: str | None = None
     default_scope_type: Literal["company", "project", "tower", "unit"] = "project"
-    shell: Literal["owner", "manager", "resident", "technician", "gate", "desk"] = "manager"
+    shell: Literal["owner", "manager", "resident", "technician", "gate", "desk", "contractor"] = "manager"
     permissions: list[str]
 
 
@@ -348,7 +348,7 @@ class RoleUpdate(BaseModel):
     name: str | None = None
     description: str | None = None
     permissions: list[str] | None = None
-    shell: Literal["owner", "manager", "resident", "technician", "gate", "desk"] | None = None
+    shell: Literal["owner", "manager", "resident", "technician", "gate", "desk", "contractor"] | None = None
 
 
 class RoleOut(BaseModel):
@@ -378,6 +378,8 @@ class VendorIn(BaseModel):
     kyc_status: Literal["pending", "verified", "rejected"] = "pending"
     rating: Decimal | None = Field(None, ge=0, le=5)
     is_active: bool = True
+    is_approved: bool = False
+    insurance_expiry: date | None = None
 
 
 class VendorUpdate(BaseModel):
@@ -390,6 +392,8 @@ class VendorUpdate(BaseModel):
     kyc_status: Literal["pending", "verified", "rejected"] | None = None
     rating: Decimal | None = Field(None, ge=0, le=5)
     is_active: bool | None = None
+    is_approved: bool | None = None
+    insurance_expiry: date | None = None
 
 
 class VendorOut(ORM):
@@ -403,6 +407,8 @@ class VendorOut(ORM):
     kyc_status: str
     rating: Decimal | None
     is_active: bool
+    is_approved: bool = False
+    insurance_expiry: date | None = None
 
 
 class StaffOut(BaseModel):

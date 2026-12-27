@@ -234,7 +234,7 @@ class AccessContext:
 
     @property
     def shells(self) -> list[str]:
-        order = ["owner", "manager", "resident", "technician", "gate", "desk"]
+        order = ["owner", "manager", "resident", "technician", "gate", "desk", "contractor"]
         present = {g.shell for g in self.grants}
         return [s for s in order if s in present]
 

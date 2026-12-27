@@ -246,6 +246,9 @@ class Vendor(IdMixin, TimestampMixin, AuthorMixin, Base):
     kyc_status: Mapped[str] = mapped_column(String(32), default="pending")
     rating: Mapped[Decimal | None] = mapped_column(Numeric(3, 2))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Factor edition: only approved contractors with in-date public liability insurance get work.
+    is_approved: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    insurance_expiry: Mapped[date | None] = mapped_column(Date)
 
 
 class StaffProfile(IdMixin, TimestampMixin, Base):

@@ -142,6 +142,11 @@ class ScriptedProvider(LLMProvider):
         self.turns.append(LLMResponse(content=[], stop_reason="refusal"))
         return self
 
+    def add_structured(self, obj: dict[str, Any] | None) -> ScriptedProvider:
+        """Queue the next structured answer (decision judgements use the same queue as routing)."""
+        self.routes.append(obj)
+        return self
+
     def add_route(self, agents: list[str], clarifying_question: str | None = None) -> ScriptedProvider:
         self.routes.append({"agents": agents, "clarifying_question": clarifying_question})
         return self

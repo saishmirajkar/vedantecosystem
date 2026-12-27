@@ -19,6 +19,7 @@ OPTIONAL_ROUTERS: list[tuple[str, tuple[str, ...]]] = [
     ("app.modules.household.router", ("router",)),
     ("app.modules.concierge.router", ("router",)),
     ("app.modules.reports.router", ("router",)),
+    ("app.modules.factoring.router", ("router",)),
     ("app.orchestrator.router", ("router",)),
 ]
 
@@ -38,7 +39,7 @@ def register_routes(app: FastAPI, prefix: str) -> None:
 def import_all_models() -> None:
     """Import every models module so SQLAlchemy metadata is complete (Alembic, tests)."""
     for mod in ("platform_core", "notifications", "billing", "property", "community", "essential_services",
-                "household", "concierge"):
+                "household", "concierge", "factoring"):
         try:
             importlib.import_module(f"app.modules.{mod}.models")
         except ModuleNotFoundError as e:

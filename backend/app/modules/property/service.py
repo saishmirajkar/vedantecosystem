@@ -78,6 +78,18 @@ DEFAULT_CATEGORIES: list[tuple[str, str, str, list[str]]] = [
     ("pest_control", "Pest control", "medium", ["pest", "cockroach", "termite", "rat", "mosquito", "ants"]),
     ("security", "Security", "high", ["security", "gate", "intruder", "theft"]),
     ("intercom", "Intercom / Internet", "low", ["intercom", "internet", "wifi", "cable"]),
+    # common repairs a property factor arranges (Scottish edition)
+    ("roofing", "Roofs and chimneys", "high", ["roof", "slate", "chimney", "flashing", "skylight", "loft hatch"]),
+    ("gutters", "Gutters and downpipes", "medium", ["gutter", "rhone", "downpipe", "overflowing", "rainwater"]),
+    ("stairwell", "Common stair and close", "medium", ["stair", "close", "stairwell", "banister", "handrail",
+                                                      "landing"]),
+    ("door_entry", "Door entry and common doors", "high", ["door entry", "entry phone", "buzzer", "main door",
+                                                           "close door", "door closer", "fob"]),
+    ("common_lighting", "Common lighting", "medium", ["stair light", "close light", "landing light", "bulb",
+                                                      "lights out", "lighting", "lamp post"]),
+    ("grounds", "Gardens and landscaping", "low", ["grass", "hedge", "tree", "garden", "weeds", "landscaping",
+                                                   "bin store", "path"]),
+    ("cleaning", "Common area cleaning", "low", ["cleaning", "dirty", "graffiti", "mess", "bins"]),
     ("other", "Other", "medium", []),
 ]
 #: Categories that are construction defects when raised during the Defect Liability Period.
@@ -349,6 +361,9 @@ def create_service_request(db: Session, ctx: AccessContext, data: ServiceRequest
            priority="urgent" if priority == "urgent" else "normal", entity_type="service_request", entity_id=sr.id)
     audit(db, ctx, "service_request.created", "service_request", sr.id, project_id=project_id,
           changes={"category": category.code, "priority": priority, "unit_id": data.unit_id})
+    from app.decisions.hooks import after_service_request  # lazy: decisions depend on this module
+
+    after_service_request(db, sr)
     return sr
 
 
@@ -921,6 +936,9 @@ def complete_work_order(db: Session, ctx: AccessContext, wo_id: uuid.UUID, data:
            project_id=wo.project_id, link=f"/work-orders/{wo.id}")
     audit(db, ctx, "work_order.completed", "work_order", wo.id, project_id=wo.project_id,
           changes={"actual_cost": data.actual_cost, "minutes": wo.time_spent_minutes})
+    from app.decisions.hooks import after_work_completed
+
+    after_work_completed(db, wo)
     return wo
 
 

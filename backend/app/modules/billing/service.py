@@ -73,6 +73,10 @@ DEFAULT_CHARGE_TYPES: list[tuple[str, str, str, str]] = [
     ("opening_balance", "Opening balance", "opening", "0"),
     ("adjustment", "Account adjustment", "adjustment", "0"),
     ("misc", "Miscellaneous", "other", "0"),
+    # property factoring: costs are recharged at their full cost (VAT is already in the contractor's total)
+    ("management_fee", "Factoring (management) fee", "maintenance", "0"),
+    ("common_repairs", "Common repairs and maintenance", "repair", "0"),
+    ("buildings_insurance", "Buildings insurance", "insurance", "0"),
 ]
 OPEN_STATES = ("issued", "partially_paid")
 CYCLE_MONTHS = {"monthly": 1, "quarterly": 3, "annual": 12}

@@ -93,6 +93,12 @@ JOBS: dict[str, Job] = {j.name: j for j in [
     Job("household.reminders", _lazy("app.modules.household.service", "send_due_reminders"),
         "Send household reminders that are due", daily_at=(1, 55)),
     # concierge
+    Job("factor.arrears", _lazy("app.decisions.hooks", "daily_arrears"),
+        "Finance agent: next step of the debt recovery procedure for overdue flats", daily_at=(7, 0)),
+    Job("factor.insurance_renewals", _lazy("app.decisions.hooks", "daily_renewals"),
+        "Insurance agent: start renewals 60 days before policies end", daily_at=(7, 10)),
+    Job("factor.quote_deadlines", _lazy("app.decisions.hooks", "daily_quote_deadlines"),
+        "Contractors agent: compare quotes when the deadline has passed", daily_at=(7, 20)),
     Job("concierge.sla", _lazy("app.modules.concierge.service", "check_sla"), "Escalate overdue concierge requests",
         every_minutes=5),
     Job("concierge.quotes", _lazy("app.modules.concierge.service", "expire_quotes"), "Expire lapsed quotes",
