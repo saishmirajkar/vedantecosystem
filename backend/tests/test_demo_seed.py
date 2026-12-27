@@ -37,3 +37,23 @@ def test_demo_seed_refuses_an_initialised_database(db, world):
         assert "already set up" in str(e)
     else:
         raise AssertionError("seed ran on a set-up database")
+
+
+def test_factor_demo_seed(client, db):
+    from app.modules.factoring.models import AiDecision, ContractorInvoice, QuoteRequest
+    from app.seed.factor_demo import DEFAULT_PASSWORD, LOGINS
+    from app.seed.factor_demo import seed as factor_seed
+
+    log = factor_seed(db)
+    assert any("12 flats" in line for line in log), log
+    for _, email in LOGINS:
+        r = client.post("/api/v1/auth/login", json={"identifier": email, "password": DEFAULT_PASSWORD})
+        assert r.status_code == 200, (email, r.text)
+    kinds = {d.decision_type: d.status for d in db.execute(select(AiDecision)).scalars()}
+    assert {"repair.triage", "repair.route", "insurance.triage", "quote.award", "invoice.approval",
+            "complaint.intake", "arrears.step", "insurance.renewal"} <= set(kinds), kinds
+    qr = db.execute(select(QuoteRequest)).scalar_one()
+    assert qr.status == "consulting"  # above the homeowner consultation threshold
+    assert db.execute(select(ContractorInvoice.status)).scalar_one() == "approved"
+    emails = set(db.execute(select(User.email)).scalars())
+    assert all(e.endswith("@example.com") for e in emails if e)

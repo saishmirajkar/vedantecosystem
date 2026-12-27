@@ -185,6 +185,21 @@ Living record of progress. Updated at the end of every phase.
 
 ## Completed
 
+### Property factor edition (branch `scottish-factor`)
+
+* Six agents behind the coordinator: Maintenance & Repairs, Contractors, Finance, Insurance, Homeowner Communication,
+  Compliance (`app/agents/factor_agents.py`, chat tools in `app/ai_tools/factoring.py`).
+* Decision engine (`app/decisions/`): proposals, the compliance check against the Written Statement and the Code of Conduct,
+  approval above limits, a log with reasons; the model is used when available and rules otherwise.
+* Title deeds (cost groups, shares, responsibilities), versioned Written Statement, funds, budgets, quotes, contractor
+  invoices with recharge by shares, insurance policies and claims, two-stage complaints, arrears steps (migration 0003).
+* Contractor shell and logins tied to a firm; finance officer role.
+* Screens: AI decisions, Development & deeds, Quotes & contractors, Finance, Insurance, Complaints; homeowner Home and
+  dashboards reworded for factoring; residential modules hidden from navigation.
+* Synthetic demo `app/seed/factor_demo.py` ("Demo Gardens", Glasgow). Docker's seed profile now runs it.
+* Assumption: compliance rules follow the Code of Conduct as read by the authors and are not legal advice; the factor's
+  compliance lead should check them. The company name is a neutral placeholder until the client's branding is supplied.
+
 * Step 1 — environment inspection.
 * Step 2 — architecture documents in `docs/`.
 * Step 3 — platform foundation (`backend/`): config, DB base/mixins, error format, security helpers, scope resolver
@@ -351,6 +366,12 @@ Fixed during Step 3 testing:
 * Marking another user's notification read returned 204 — now 404.
 
 ## Test results
+
+Property factor edition (branch `scottish-factor`, 2026-12-27): `cd backend && pytest` → **176 tests: 175 passed,
+1 skipped** (the live-model test; no API key here). Factoring 14 tests, the demo seed test and the agent/tool tests
+added. `ruff check app tests` clean. Frontend `tsc --noEmit` clean, `vitest` 11 passed. Browser checks on the seeded Demo
+Gardens as manager, homeowner, contractor and director: every factor page loads without errors; an AI decision above the
+delegated authority limit was approved from the AI decisions page and the job was instructed.
 
 Site-wide theme (2026-12-13): `tsc -b` clean, `npm run build` clean, `npx vitest run` → **11 passed**. Browser pass:
 every page for six roles at desktop width plus sign-in and resident/manager pages on a phone viewport, no page

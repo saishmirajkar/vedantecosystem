@@ -28,7 +28,7 @@ export default function ResidentBilling() {
   const d = dues.data;
   return (
     <div className="space-y-4">
-      <PageHeader title="Dues & payments" subtitle="Maintenance, amenity, service and concierge charges for your unit."
+      <PageHeader title="Account" subtitle="Your factoring fee, buildings insurance and your share of common repairs."
         actions={meta?.payment_sandbox ? <Badge tone="violet">Sandbox: no real money moves</Badge> : undefined} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Outstanding" value={d ? money(d.outstanding) : "…"} />

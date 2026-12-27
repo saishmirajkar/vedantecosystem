@@ -439,7 +439,7 @@ def create_quote_request(db: Session, *, project_id: uuid.UUID, title: str, scop
                          estimated_cost: Decimal | None = None) -> QuoteRequest:
     if not vendor_ids:
         raise ValidationFailed("Invite at least one approved contractor")
-    qr = QuoteRequest(number=next_number(db, "quote_request", "QR-"), project_id=project_id, tower_id=tower_id,
+    qr = QuoteRequest(number=next_number(db, "quote_request", "QR"), project_id=project_id, tower_id=tower_id,
                       service_request_id=service_request_id, cost_group_id=cost_group_id, category=category,
                       title=title[:200], scope=scope, estimated_cost=estimated_cost, quotes_needed=quotes_needed,
                       invited_vendor_ids=list(vendor_ids), due_date=due_date, created_by=actor_id)
@@ -756,7 +756,7 @@ def open_claim(db: Session, *, project_id: uuid.UUID, peril: str, description: s
                service_request_id: uuid.UUID | None = None, estimated_cost: Decimal | None = None,
                note: str | None = None) -> InsuranceClaim:
     pol = active_policy(db, project_id, incident_date)
-    c = InsuranceClaim(number=next_number(db, "insurance_claim", "CL-"), project_id=project_id,
+    c = InsuranceClaim(number=next_number(db, "insurance_claim", "CLM"), project_id=project_id,
                        policy_id=pol.id if pol else None, unit_id=unit_id, service_request_id=service_request_id,
                        raised_by=actor_id, incident_date=incident_date, peril=peril, description=description,
                        estimated_cost=estimated_cost, excess=pol.excess if pol else None, created_by=actor_id)
@@ -831,7 +831,7 @@ def raise_complaint(db: Session, ctx: AccessContext, data: Any) -> Complaint:
     ctx.require("raise_complaint", project_id=project_id, unit_id=unit.id if unit else None)
     st = statement_or_default(db, project_id)
     today = today_for(db, project_id)
-    c = Complaint(number=next_number(db, "complaint", "CMP-"), project_id=project_id,
+    c = Complaint(number=next_number(db, "complaint", "CMP"), project_id=project_id,
                   unit_id=unit.id if unit else None, raised_by=ctx.user_id, subject=data.subject[:200],
                   description=data.description, category=data.category, stage=1, status="open",
                   ack_due=_add_days(today, st.complaint_ack_days),
@@ -896,7 +896,8 @@ def escalate_complaint(db: Session, ctx: AccessContext, complaint_id: uuid.UUID,
 
 def complaint_out(c: Complaint) -> dict[str, Any]:
     return {"id": str(c.id), "number": c.number, "project_id": str(c.project_id),
-            "unit_id": str(c.unit_id) if c.unit_id else None, "subject": c.subject, "description": c.description,
+            "unit_id": str(c.unit_id) if c.unit_id else None, "raised_by": str(c.raised_by) if c.raised_by else None,
+            "subject": c.subject, "description": c.description,
             "category": c.category, "stage": c.stage, "status": c.status,
             "received_at": c.received_at.isoformat() if c.received_at else None,
             "ack_due": c.ack_due.isoformat() if c.ack_due else None,

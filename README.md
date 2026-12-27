@@ -1,5 +1,11 @@
 # Above Residential — AI Residential Operations Platform
 
+> **Branch `scottish-factor`: Property Factor Edition.** This branch runs the platform for a Scottish property factor, with
+> six AI agents (Maintenance & Repairs, Contractors, Finance, Insurance, Homeowner Communication, Compliance) that take
+> decisions within the limits of the factor's Written Statement of Services and log every one with its reasons. See
+> [`docs/PROPERTY_FACTOR_EDITION.md`](docs/PROPERTY_FACTOR_EDITION.md). Demo: `cd backend && DEMO_MODE=true python -m app.seed.factor_demo`
+> (logins in that document). The rest of this README describes the shared platform.
+
 A white-label platform for running residential communities after handover. It serves the **Owner** (the developer), the
 **Manager** (facility team) and the **Resident** (owners and tenants), plus technicians, gate staff, the concierge desk and
 a super admin.

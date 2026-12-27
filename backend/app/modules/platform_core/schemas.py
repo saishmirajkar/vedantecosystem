@@ -111,7 +111,7 @@ class CompanyUpdate(BaseModel):
     name: str | None = Field(None, max_length=200)
     legal_name: str | None = None
     registration_number: str | None = None
-    company_type: Literal["developer", "builder", "fm_firm", "rwa"] | None = None
+    company_type: Literal["developer", "builder", "fm_firm", "rwa", "property_factor"] | None = None
     address: str | None = None
     contact_email: EmailStr | None = None
     contact_phone: str | None = None
@@ -291,7 +291,7 @@ class UserCreate(BaseModel):
     role_key: str | None = None
     scope_type: Literal["company", "project", "tower", "unit"] | None = None
     scope_id: uuid.UUID | None = None
-    staff_type: Literal["technician", "security", "concierge", "helpdesk", "provider"] | None = None
+    staff_type: Literal["technician", "security", "concierge", "helpdesk", "provider", "contractor"] | None = None
     vendor_id: uuid.UUID | None = None
     service_provider_id: uuid.UUID | None = None
     skills: list[str] = []

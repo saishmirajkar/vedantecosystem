@@ -73,6 +73,9 @@ export function OperationsBoard({ base }: { base: "/o" | "/m" }) {
   const port = useGet<Portfolio>("portfolio", "/reports/portfolio", { project_id: projectId }, { enabled: reports });
   const ops = useGet<Ops>("ops", "/reports/operations", { project_id: projectId, days: 30 }, { enabled: reports });
   const approvals = useList("approvals", "/approvals", { status: "pending", project_id: projectId }, { enabled: can("view_approvals") });
+  const focus = projectId ?? port.data?.projects[0]?.project_id ?? null;
+  const decisions = useGet<{ total: number; automatic: number; waiting: number; blocked: number }>("ai-summary", "/ai-decisions/summary",
+    { project_id: focus }, { enabled: !!focus && can("view_ai_decisions") });
 
   if (!reports) return null;
   if (port.isLoading) return <Spinner />;
@@ -98,11 +101,7 @@ export function OperationsBoard({ base }: { base: "/o" | "/m" }) {
   const resolved = sum(rows, (r) => num(r.resolved_30d));
   const avgHours = weighted(rows, (r) => r.avg_resolution_hours, (r) => num(r.resolved_30d));
   const slaMet = weighted(rows, (r) => r.sla_compliance_pct, (r) => num(r.resolved_30d));
-  const activity = {
-    bookings: sum(rows, (r) => num(r.amenity_bookings_30d)),
-    orders: sum(rows, (r) => num(r.service_orders_30d)),
-    concierge: sum(rows, (r) => num(r.concierge_requests_30d)),
-  };
+  const dec = decisions.data;
   const trend = p.collections_trend.map((m) => ({ ...m, billed: num(m.billed), collected: num(m.collected) }));
   const monthlyRate = trend.map((m) => (m.billed ? (100 * m.collected) / m.billed : 0));
   const breached = num(t.sla_breached_open);
@@ -119,8 +118,8 @@ export function OperationsBoard({ base }: { base: "/o" | "/m" }) {
     <SignalBoard
       mark={company.slice(0, 1).toUpperCase()}
       name={name}
-      title="Your residences, read as signals."
-      description={<>Occupancy, service, collections and community life, gathered into one surface. Every number here is
+      title="Your developments, read as signals."
+      description={<>Repairs, collections and the AI agents' decisions, gathered into one surface. Every number here is
         calculated from live records, not estimated. Updated {dateTime(p.generated_at)}.</>}
       actions={<>
         <BoardAction label="Refresh" onClick={refresh}><RefreshCw size={17} strokeWidth={1.5} /></BoardAction>
@@ -147,14 +146,14 @@ export function OperationsBoard({ base }: { base: "/o" | "/m" }) {
                   <Chip>{resolved} resolved in 30 days</Chip>
                 </div>
               </div>
-              <SignalTile label="Open requests" state={SIGNAL.stone} delay={0.18} footnote="all units">
+              <SignalTile label="Open repairs" state={SIGNAL.stone} delay={0.18} footnote="all flats">
                 <Figure value={String(num(t.open_requests))} size="sm" delay={0.3} />
               </SignalTile>
               <SignalTile label="SLA breached" state={breached > 0 ? SIGNAL.amber : SIGNAL.acid} delay={0.24}
                 footnote={breached > 0 ? "needs action" : "all on time"}>
                 <Figure value={String(breached)} size="sm" delay={0.35} />
               </SignalTile>
-              <SignalTile label="Open work orders" state={SIGNAL.stone} delay={0.3} footnote="with technicians">
+              <SignalTile label="Open jobs" state={SIGNAL.stone} delay={0.3} footnote="with contractors">
                 <Figure value={String(num(t.open_work_orders))} size="sm" delay={0.4} />
               </SignalTile>
               <SignalTile label="Open incidents" state={num(t.open_incidents) > 0 ? SIGNAL.amber : SIGNAL.acid} delay={0.36}
@@ -166,7 +165,7 @@ export function OperationsBoard({ base }: { base: "/o" | "/m" }) {
 
           {/* Occupancy on a scale: the bright tick is today. */}
           <SignalCard background={MESH.cool} grain dark delay={0.12} className="min-h-[280px] md:col-span-6 lg:col-span-5">
-            <CardHead kicker="Homes" title="Occupancy" sub="Units lived in by their owners or by tenants."
+            <CardHead kicker="Homes" title="Occupancy" sub="Flats lived in by their owners or let to tenants."
               right={<StatusPill text={`${units - occupied} vacant`} />} />
             <div className="mt-5"><Figure value={pctNumber(occ)} unit="%" size="xl" delay={0.4} /></div>
             <Note className="mt-2.5">{occupied} of {units} units occupied</Note>
@@ -222,16 +221,16 @@ export function OperationsBoard({ base }: { base: "/o" | "/m" }) {
             <Meter at={(slaMet ?? 0) / 100} labels={["0%", "resolved within SLA", "100%"]} />
           </SignalCard>
 
-          {/* Community life. */}
+          {/* What the agents decided on their own and what waits for a person. */}
           <SignalCard background={MESH.gold} grain dark delay={0.4} className="min-h-[260px] md:col-span-7">
-            <CardHead kicker="Community life" title="Resident activity, last 30 days" right={ai ? <CardLink to={`${base}/ai`} label="Ask about activity" /> : undefined} />
+            <CardHead kicker="AI agents" title="Decisions, last 30 days" right={can("view_ai_decisions") ? <CardLink to={`${base}/ai-decisions`} label="Decision log" /> : undefined} />
             <div className="mt-5 flex flex-1 flex-col items-start gap-6 lg:flex-row lg:items-center">
               <div className="lg:w-[46%]">
-                <Figure value={String(activity.bookings + activity.orders + activity.concierge)} size="lg" delay={0.58} />
+                <Figure value={dec ? String(dec.total) : "—"} size="lg" delay={0.58} />
                 <ul className="mt-4 space-y-1.5 font-label text-[13px]" style={{ color: "rgba(255,255,255,.82)" }}>
-                  <li className="flex justify-between gap-6"><span>Service orders</span><span>{activity.orders}</span></li>
-                  <li className="flex justify-between gap-6"><span>Amenity bookings</span><span>{activity.bookings}</span></li>
-                  <li className="flex justify-between gap-6"><span>Concierge requests</span><span>{activity.concierge}</span></li>
+                  <li className="flex justify-between gap-6"><span>Taken within your limits</span><span>{dec?.automatic ?? "—"}</span></li>
+                  <li className="flex justify-between gap-6"><span>Waiting for a person</span><span>{dec?.waiting ?? "—"}</span></li>
+                  <li className="flex justify-between gap-6"><span>Blocked by compliance</span><span>{dec?.blocked ?? "—"}</span></li>
                 </ul>
               </div>
               <div className="relative hidden h-[150px] w-full lg:block lg:flex-1"><Orbits /></div>
@@ -330,7 +329,7 @@ export function OperationsBoard({ base }: { base: "/o" | "/m" }) {
               </SignalCard>
 
               <SignalCard background={MESH.clay} grain dark delay={0.18} className="min-h-[300px] md:col-span-5">
-                <CardHead kicker="Field work" title="Work orders" sub="Jobs handed to technicians and vendors."
+                <CardHead kicker="Field work" title="Contractor jobs" sub="Repairs instructed to contractors."
                   right={links.workOrders ? <CardLink to={links.workOrders} label="Work orders" /> : undefined} />
                 <div className="mt-5"><Figure value={String(num(t.open_work_orders))} unit="open" size="lg" delay={0.4} /></div>
                 <div className="mt-auto flex flex-wrap gap-1.5 pt-6">
@@ -339,7 +338,7 @@ export function OperationsBoard({ base }: { base: "/o" | "/m" }) {
               </SignalCard>
 
               <SignalCard delay={0.24} className="md:col-span-12">
-                <CardHead kicker="Categories" title="What residents ask for" sub="Requests by category in the last 30 days, against the most common one." />
+                <CardHead kicker="Categories" title="What homeowners report" sub="Repairs by category in the last 30 days, against the most common one." />
                 <div className="mt-7 grid gap-x-10 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
                   {o.requests_by_category.slice(0, 9).map((c, i) => (
                     <RangeRow key={c.category} name={c.category} value={String(c.count)} at={c.count / maxCat} delay={0.3 + i * 0.05}

@@ -244,8 +244,8 @@ def route(db: Session, sr: ServiceRequest, triage_decision: AiDecision) -> AiDec
     est = money(o["estimated_cost"])
     emergency = o["priority"] == "urgent"
     ranked = _ranked(db, sr.project_id, o["trade"])
-    rules = [f"Delegated authority £{st.delegated_authority_limit}; emergency limit £{st.emergency_spend_limit}; "
-             f"{st.quotes_required} quotes above £{st.quotes_required_above} (statement v{st.version})",
+    rules = [f"Delegated authority {_gbp(st.delegated_authority_limit)}; emergency limit {_gbp(st.emergency_spend_limit)}; "
+             f"{st.quotes_required} quotes above {_gbp(st.quotes_required_above)} (statement v{st.version})",
              "Contractors: approved, insurance in date, ranked by quality, timeliness, work to standard, then "
              "fewest open jobs"]
     base = {"trade": o["trade"], "estimated_cost": str(est), "emergency": emergency,
@@ -341,8 +341,8 @@ def award(db: Session, qr: QuoteRequest, *, deadline_passed: bool = False) -> Ai
         {"quote_id": str(best.id), "vendor_id": str(best.vendor_id), "vendor": names.get(best.vendor_id),
          "total": str(total), "quotes_received": len(qr.quotes), "quotes_needed": qr.quotes_needed,
          "comparison": table}, reasons + table,
-        [f"Delegated authority £{st.delegated_authority_limit}; homeowner consultation above "
-         f"£{st.consultation_required_above} (statement v{st.version})"],
+        [f"Delegated authority {_gbp(st.delegated_authority_limit)}; homeowner consultation above "
+         f"{_gbp(st.consultation_required_above)} (statement v{st.version})"],
         amount=total, approval_permission="manage_quotes"))
     if d.status == "awaiting_approval" and any(f["code"] == "consultation" for f in d.compliance["findings"]):
         qr.status = "consulting"

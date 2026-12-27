@@ -79,7 +79,7 @@ export default function ManagerRequests() {
   const list = useList("srs", "/service-requests", { project_id: projectId, status: status || undefined, breached: breached || undefined, q: q || undefined, page_size: 100 });
   return (
     <div>
-      <PageHeader title="Service requests" subtitle="Triage, assign and track every resident complaint against its SLA." />
+      <PageHeader title="Repairs" subtitle="Homeowner repair reports. The Maintenance agent triages each against the title deeds and the statement's response targets." />
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <Input placeholder="Search number, title, unit" value={q} onChange={(e) => setQ(e.target.value)} className="w-64" />
         <Select value={status} placeholder="All statuses" onChange={(e) => setStatus(e.target.value)} className="w-44"

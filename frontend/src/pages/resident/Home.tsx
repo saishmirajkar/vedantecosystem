@@ -1,18 +1,18 @@
 import { Link } from "react-router-dom";
 import { MessageSquareText, Plus } from "lucide-react";
-import { post } from "@/lib/api";
-import { useAct } from "@/lib/mutate";
-import { Feedback } from "@/components/Feedback";
 import { useAuth } from "@/lib/auth";
-import { useGet, useList, type Row } from "@/lib/data";
-import { dueLabel, money } from "@/lib/format";
+import { useGet, useList } from "@/lib/data";
+import { date, dueLabel, money } from "@/lib/format";
 import { Empty, StatusBadge } from "@/components/ui";
 import {
   BoardAction, BoardGrid, CardHead, CardLink, Chip, Figure, MESH, Note, SIGNAL, SignalBoard, SignalCard, SignalRings, SignalTile,
-  StatusPill,
 } from "@/components/ui/signal-matrix-board";
 
 interface Dues { outstanding: number; overdue: number; advance_credit: number; next_due_date: string | null; can_pay: boolean }
+interface Dev { statement: { version: number; management_fee: string; fee_frequency: string; delegated_authority_limit: string;
+  emergency_response_hours: number; routine_response_days: number } | null;
+  cost_groups: { id: string; name: string; my_share?: string | null }[];
+  insurance: { insurer: string; excess: string; end_date: string; current: boolean }[] }
 
 const pillButton = "inline-flex items-center justify-center rounded-[8px] px-4 py-2.5 font-label text-[13.5px] font-medium transition-colors disabled:opacity-50";
 
@@ -21,16 +21,15 @@ export default function ResidentHome() {
   const unit = me?.units.find((u) => u.unit_id === unitId);
   const dues = useGet<Dues>("dues", "/billing/dues", { unit_id: unitId }, { enabled: !!unitId });
   const srs = useList("srs", "/service-requests", { unit_id: unitId, page_size: 5 }, { enabled: !!unitId });
-  const notices = useList("notices", "/notices", { project_id: unit?.project_id }, { enabled: !!unit });
-  const subs = useList("subs", "/services/subscriptions", { unit_id: unitId, status: "active" }, { enabled: !!unitId });
-  const reminders = useList("reminders", "/household-reminders", { unit_id: unitId }, { enabled: !!unitId });
-  const gate = useList("gate-mine", "/gate/entries", { unit_id: unitId, page_size: 10 }, { enabled: !!unitId, refetchInterval: 20_000 });
-  const waiting = (gate.rows ?? []).filter((e) => e.approval_status === "pending");
-  const act = useAct();
+  const dev = useGet<Dev>("development", `/projects/${unit?.project_id}/development`, undefined, { enabled: !!unit });
+  const complaints = useList("complaints", "/complaints", {}, { enabled: !!unitId });
 
   if (!unit) return <Empty>No unit is linked to your account yet. Ask the management office to add you.</Empty>;
   const open = (srs.rows ?? []).filter((r) => !["closed", "cancelled", "resolved"].includes(String(r.status)));
-  const activeReminders = (reminders.rows ?? []).filter((r) => r.status === "active").length;
+  const openComplaints = (complaints.rows ?? []).filter((c) => c.status !== "closed").length;
+  const st = dev.data?.statement;
+  const shares = (dev.data?.cost_groups ?? []).filter((g) => g.my_share);
+  const pol = dev.data?.insurance.find((p) => p.current);
   const d = dues.data;
   const overdue = !!d && Number(d.overdue) > 0;
   const ai = can("access_ai_command_center");
@@ -42,59 +41,35 @@ export default function ResidentHome() {
       mark={(meta?.company?.name ?? "A").slice(0, 1).toUpperCase()}
       name={place}
       title={`Hello, ${first}.`}
-      description="Your home at a glance: what you owe, what you have asked for, what the community is saying and who is at the gate."
+      description="Your factoring account at a glance: what you owe, the repairs you have reported, and what we look after for your development."
       actions={<>
-        <BoardAction label="Raise a request" to="/r/requests"><Plus size={17} strokeWidth={1.5} /></BoardAction>
+        <BoardAction label="Report a repair" to="/r/requests"><Plus size={17} strokeWidth={1.5} /></BoardAction>
         {ai && <BoardAction label="Ask the assistant" to="/r/ai"><MessageSquareText size={17} strokeWidth={1.5} /></BoardAction>}
       </>}
     >
       <BoardGrid className="mt-7">
-        {/* Someone is waiting at the gate: this comes first and stays actionable. */}
-        {waiting.length > 0 && (
-          <SignalCard background={MESH.rose} grain dark delay={0.04} className="md:col-span-12">
-            <CardHead kicker="Gate" title="At the gate now" sub="The guard is waiting for your answer."
-              right={<StatusPill text={`${waiting.length} waiting`} dot />} />
-            <div className="mt-5 divide-y divide-white/20">
-              {waiting.map((e) => (
-                <div key={String(e.id)} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <p className="font-label text-[15px]"><strong className="font-display font-semibold">{String(e.visitor_name)}</strong>
-                    <span style={{ color: "rgba(255,255,255,.8)" }}> · {String(e.entry_type).replace("_", " ")}
-                      {e.company_name ? ` · ${String(e.company_name)}` : ""}</span></p>
-                  <div className="flex gap-2">
-                    <button type="button" className={pillButton} style={{ background: "#fff", color: SIGNAL.ink }} disabled={act.pending}
-                      onClick={() => act.run(() => post(`/gate/entries/${String(e.id)}/decision`, { approve: true }), "Visitor allowed in")}>Allow</button>
-                    <button type="button" className={pillButton} style={{ background: "rgba(23,23,21,.28)", color: "#fff" }} disabled={act.pending}
-                      onClick={() => act.run(() => post(`/gate/entries/${String(e.id)}/decision`, { approve: false }), "Visitor denied")}>Deny</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="rounded-[14px] bg-white/90 text-ink empty:hidden"><Feedback error={act.error} notice={act.notice} /></div>
-          </SignalCard>
-        )}
-
         <SignalCard background={SIGNAL.canvas} delay={0.08} className="!p-2 md:col-span-12">
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-            <SignalTile label="Open requests" state={open.length ? SIGNAL.amber : SIGNAL.acid} delay={0.14} footnote={<Link to="/r/requests" className="underline-offset-2 hover:underline">view</Link>}>
+            <SignalTile label="Open repairs" state={open.length ? SIGNAL.amber : SIGNAL.acid} delay={0.14} footnote={<Link to="/r/requests" className="underline-offset-2 hover:underline">view</Link>}>
               <Figure value={srs.rows ? String(open.length) : "…"} size="sm" delay={0.25} />
             </SignalTile>
-            <SignalTile label="Subscriptions" state={SIGNAL.stone} delay={0.2} footnote={<Link to="/r/services" className="underline-offset-2 hover:underline">active</Link>}>
-              <Figure value={subs.rows ? String(subs.rows.length) : "…"} size="sm" delay={0.3} />
+            <SignalTile label="Complaints" state={openComplaints ? SIGNAL.amber : SIGNAL.stone} delay={0.2} footnote={<Link to="/r/complaints" className="underline-offset-2 hover:underline">open</Link>}>
+              <Figure value={complaints.rows ? String(openComplaints) : "…"} size="sm" delay={0.3} />
             </SignalTile>
-            <SignalTile label="Reminders" state={SIGNAL.stone} delay={0.26} footnote={<Link to="/r/household" className="underline-offset-2 hover:underline">household</Link>}>
-              <Figure value={reminders.rows ? String(activeReminders) : "…"} size="sm" delay={0.35} />
+            <SignalTile label="Your share" state={SIGNAL.stone} delay={0.26} footnote={<Link to="/r/development" className="underline-offset-2 hover:underline">{shares[0]?.name ?? "development"}</Link>}>
+              <Figure value={shares[0]?.my_share ? `${(Number(shares[0].my_share) * 100).toFixed(1)}%` : "—"} size="sm" delay={0.35} />
             </SignalTile>
-            <SignalTile label="Notices" state={(notices.rows ?? []).some((n) => n.is_urgent) ? SIGNAL.amber : SIGNAL.stone} delay={0.32}
-              footnote={<Link to="/r/community" className="underline-offset-2 hover:underline">community</Link>}>
-              <Figure value={notices.rows ? String(notices.rows.length) : "…"} size="sm" delay={0.4} />
+            <SignalTile label="Insurance" state={pol ? SIGNAL.acid : SIGNAL.amber} delay={0.32}
+              footnote={<Link to="/r/insurance" className="underline-offset-2 hover:underline">{pol ? `to ${date(pol.end_date)}` : "not recorded"}</Link>}>
+              <Figure value={pol ? money(pol.excess) : "—"} size="sm" delay={0.4} />
             </SignalTile>
           </div>
         </SignalCard>
 
-        {/* Dues, to the paisa: residents need the exact amount, not a rounded one. */}
+        {/* Exact to the penny: homeowners need the exact amount, not a rounded one. */}
         <SignalCard background={overdue ? MESH.clay : MESH.cool} grain dark delay={0.14} className="min-h-[280px] md:col-span-7">
-          <CardHead kicker="Dues" title="Outstanding" sub={d ? dueLabel(d.next_due_date) : undefined}
-            right={<CardLink to="/r/billing" label="Dues" />} />
+          <CardHead kicker="Account" title="Outstanding" sub={d ? dueLabel(d.next_due_date) : undefined}
+            right={<CardLink to="/r/billing" label="Account" />} />
           <div className="mt-auto pt-8">
             <Figure value={d ? money(d.outstanding) : "…"} size="lg" delay={0.4} className="max-w-full" />
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
@@ -111,7 +86,7 @@ export default function ResidentHome() {
         </SignalCard>
 
         <SignalCard delay={0.2} className="md:col-span-5">
-          <CardHead kicker="Service" title="Your requests" right={<CardLink to="/r/requests" label="All requests" />} />
+          <CardHead kicker="Repairs" title="Your repair reports" right={<CardLink to="/r/requests" label="All repairs" />} />
           <div className="mt-4 divide-y divide-black/5">
             {(srs.rows ?? []).map((r) => (
               <div key={String(r.id)} className="flex items-center justify-between gap-3 py-2.5">
@@ -122,32 +97,28 @@ export default function ResidentHome() {
                 <StatusBadge status={String(r.status)} />
               </div>
             ))}
-            {srs.rows?.length === 0 && <Note className="py-3">No requests yet.</Note>}
+            {srs.rows?.length === 0 && <Note className="py-3">No repairs reported.</Note>}
           </div>
         </SignalCard>
 
         <SignalCard delay={0.26} className={ai ? "md:col-span-7" : "md:col-span-12"}>
-          <CardHead kicker="Community" title="Notices" right={<CardLink to="/r/community" label="Community" />} />
-          <div className="mt-4 divide-y divide-black/5">
-            {(notices.rows ?? []).slice(0, 4).map((n: Row) => (
-              <div key={String(n.id)} className="py-2.5">
-                <p className="font-label text-[14px] font-medium">{String(n.title)}
-                  {n.is_urgent ? <span className="ml-2 align-middle"><StatusPill text="Urgent" dot tone={SIGNAL.amber} /></span> : null}</p>
-                <p className="mt-0.5 line-clamp-2 font-label text-[13px]" style={{ color: SIGNAL.soft }}>{String(n.body)}</p>
-              </div>
-            ))}
-            {notices.rows?.length === 0 && <Note className="py-3">No notices.</Note>}
-          </div>
+          <CardHead kicker="Development" title="What we do for you" right={<CardLink to="/r/development" label="Development" />} />
+          {st ? <div className="mt-4 space-y-2 font-label text-[14px]" style={{ color: SIGNAL.soft }}>
+            <p>Factoring fee <strong className="text-ink">{money(st.management_fee)}</strong> {st.fee_frequency}. We may spend up to
+              {" "}<strong className="text-ink">{money(st.delegated_authority_limit)}</strong> on a common repair without asking owners first.</p>
+            <p>Emergencies are attended within {st.emergency_response_hours} hours; routine repairs within {st.routine_response_days} working days.</p>
+            <p>See who is responsible for what under your title deeds on the Development page.</p>
+          </div> : <Note className="py-3">The Written Statement of Services has not been published yet.</Note>}
         </SignalCard>
 
         {ai && (
           <SignalCard background={MESH.sand} grain dark delay={0.32} className="min-h-[220px] md:col-span-5">
             <div className="flex items-start justify-between gap-3">
-              <div className="font-display text-[19px] font-semibold leading-[1.2] tracking-[-0.02em]">Ask about<br />your home</div>
+              <div className="font-display text-[19px] font-semibold leading-[1.2] tracking-[-0.02em]">Ask about<br />your development</div>
               <CardLink to="/r/ai" label="AI assistant" />
             </div>
             <SignalRings />
-            <Note>Dues, requests, bookings or a delivery: ask in plain words. Anything that costs money waits for your confirmation.</Note>
+            <Note>Your account, a repair, who pays for what under your title deeds, or the insurance: ask in plain words. Nothing is sent until you confirm.</Note>
           </SignalCard>
         )}
       </BoardGrid>

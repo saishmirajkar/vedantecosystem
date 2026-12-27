@@ -1,5 +1,7 @@
 # AI Agent Architecture
 
+> **Property factor edition (branch `scottish-factor`):** chat uses six factor agents in place of the pillar agents, and agents also take logged decisions within the Written Statement's limits. See [PROPERTY_FACTOR_EDITION.md](PROPERTY_FACTOR_EDITION.md).
+
 > We are not building a chatbot that happens to know about apartments. The AI understands the community because it
 > has controlled, permission-scoped access to the real operational systems.
 

@@ -1,7 +1,7 @@
 # Local full stack: Postgres, Redis, MinIO, API, Celery worker + beat, and the web app behind nginx.
 #   cp .env.example .env                              # then edit the values
 #   docker compose up -d --build
-#   docker compose --profile seed run --rm seed       # optional Demo Residency data (needs DEMO_MODE=true)
+#   docker compose --profile seed run --rm seed       # optional Demo Gardens (property factor) data (needs DEMO_MODE=true)
 # Web: http://localhost:8080   API docs: http://localhost:8080/api/docs   MinIO console: http://localhost:9001
 
 x-backend: &backend
@@ -89,12 +89,12 @@ services:
       api: { condition: service_healthy }
     restart: unless-stopped
 
-  # One-shot Demo Residency seed: docker compose --profile seed run --rm seed
+  # One-shot Demo Gardens (property factor) seed: docker compose --profile seed run --rm seed
   seed:
     <<: *backend
     profiles: [seed]
     restart: "no"
-    command: ["python", "-m", "app.seed.demo"]
+    command: ["python", "-m", "app.seed.factor_demo"]
     depends_on:
       api: { condition: service_healthy }
 

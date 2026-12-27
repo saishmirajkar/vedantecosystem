@@ -1,5 +1,7 @@
 # Database Schema
 
+> **Property factor edition (branch `scottish-factor`):** migration 0003 adds the title deed, statement, fund, budget, quote, contractor invoice, insurance, complaint, arrears and AI decision tables. See [PROPERTY_FACTOR_EDITION.md](PROPERTY_FACTOR_EDITION.md#data-model-migration-0003_property_factoring_scottish_edition).
+
 PostgreSQL 16 is the single source of truth. Models live in `backend/app/modules/*/models.py`; migrations in
 `backend/alembic/versions`. This document describes the logical design, relationships and integrity rules.
 

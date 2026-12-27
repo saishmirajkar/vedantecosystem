@@ -23,7 +23,6 @@ export default function Portfolio() {
               const c = r.collections_30d as { collection_rate: number | null } | null;
               return c ? pct(c.collection_rate) : "—";
             } },
-            { key: "service_orders_30d", label: "Service orders (30d)" }, { key: "concierge_requests_30d", label: "Concierge (30d)" },
           ]} />
         </Card>
       )}

@@ -92,7 +92,7 @@ export default function ResidentRequests() {
   const srs = useList("srs", "/service-requests", { unit_id: unitId, page_size: 50 }, { enabled: !!unitId });
   return (
     <div>
-      <PageHeader title="Service requests" subtitle="Report a problem in your home or a common area and track it to closure."
+      <PageHeader title="Repairs" subtitle="Report a repair to the common parts. We check your title deeds, tell you who is responsible and keep you updated here."
         actions={<Button onClick={() => setCreating(true)}>New request</Button>} />
       <div className="mb-3"><Feedback error={null} notice={flash} /></div>
       <Card>

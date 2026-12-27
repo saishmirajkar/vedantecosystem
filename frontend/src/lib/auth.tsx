@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api, get, onTokenChange, refreshAccessToken, setAccessToken } from "./api";
 import { setLocale } from "./format";
 
-export type Shell = "owner" | "manager" | "resident" | "technician" | "gate" | "desk";
+export type Shell = "owner" | "manager" | "resident" | "technician" | "gate" | "desk" | "contractor";
 
 export interface MeUnit {
   unit_id: string;

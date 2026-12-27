@@ -19,6 +19,10 @@ from app.modules.factoring.models import Complaint, ContractorInvoice
 from app.modules.factoring.service import statement_or_default, today_for
 from app.modules.platform_core.models import Vendor
 
+
+def _gbp(v: object) -> str:
+    return f"£{Decimal(str(v)):,.2f}"
+
 S1, S2, S3, S4, S5, S6, S7 = (f"Code of Conduct section {n}" for n in range(1, 8))
 
 
@@ -79,12 +83,12 @@ def _route(db, p, st):
         limit = st.emergency_spend_limit if o.get("emergency") else st.delegated_authority_limit
         what = "emergency spending limit" if o.get("emergency") else "delegated authority limit"
         if est > limit:
-            out.append(Finding("over_limit", "person", f"Estimated £{est} is above the {what} of £{limit}.", S6))
+            out.append(Finding("over_limit", "person", f"Estimated {_gbp(est)} is above the {what} of {_gbp(limit)}.", S6))
         else:
-            out.append(Finding("within_limit", "ok", f"Estimated £{est} is within the {what} of £{limit}.", S6))
+            out.append(Finding("within_limit", "ok", f"Estimated {_gbp(est)} is within the {what} of {_gbp(limit)}.", S6))
         if est > st.quotes_required_above and not o.get("emergency"):
             out.append(Finding("quotes_needed", "person",
-                               f"Work above £{st.quotes_required_above} needs {st.quotes_required} quotes first.", S6))
+                               f"Work above {_gbp(st.quotes_required_above)} needs {st.quotes_required} quotes first.", S6))
     elif o.get("action") == "quotes":
         n = len(o.get("invited") or [])
         if n < st.quotes_required:
@@ -108,14 +112,14 @@ def _award(db, p, st):
         out.append(Finding("quotes_short", "person", f"Only {got} of {needed} quotes were received.", S6))
     if total > st.consultation_required_above:
         out.append(Finding("consultation", "person",
-                           f"£{total} is above £{st.consultation_required_above}: homeowners must be consulted "
+                           f"{_gbp(total)} is above {_gbp(st.consultation_required_above)}: homeowners must be consulted "
                            "before the work is instructed. Record the outcome before approving.", S2))
     elif total > st.delegated_authority_limit:
         out.append(Finding("over_limit", "person",
-                           f"£{total} is above the delegated authority limit of £{st.delegated_authority_limit}.", S6))
+                           f"{_gbp(total)} is above the delegated authority limit of {_gbp(st.delegated_authority_limit)}.", S6))
     else:
         out.append(Finding("within_limit", "ok",
-                           f"£{total} is within the delegated authority limit of £{st.delegated_authority_limit}.", S6))
+                           f"{_gbp(total)} is within the delegated authority limit of {_gbp(st.delegated_authority_limit)}.", S6))
     return out
 
 

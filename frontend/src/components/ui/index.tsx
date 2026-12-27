@@ -68,6 +68,10 @@ const STATUS_TONE: Record<string, string> = {
   delivered: "green", fulfilled: "green", executed: "green", paid: "green", active: "green", published: "green",
   succeeded: "green", cancelled: "slate", rejected: "red", failed: "red", declined: "red", expired: "slate",
   overdue: "red", partially_paid: "amber", issued: "amber", suspended: "amber", revoked: "red", paused: "amber",
+  awaiting_approval: "violet", applied: "green", approved: "green", blocked: "red", overridden: "slate", held: "amber",
+  received: "amber", awarded: "green", consulting: "violet", escalated: "red", responded: "blue", reported: "amber",
+  notified: "blue", loss_adjuster: "blue", settled: "green", renewing: "amber", renewed: "slate", withdrawn: "slate",
+  superseded: "slate", proposed: "amber", draft: "slate", repairs: "blue",
 };
 
 export function StatusBadge({ status }: { status: string | null | undefined }) {

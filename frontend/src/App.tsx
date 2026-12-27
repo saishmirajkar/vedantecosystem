@@ -27,6 +27,13 @@ const TechnicianJobs = lazy(() => import("@/pages/staff/TechnicianJobs"));
 const Gate = lazy(() => import("@/pages/staff/Gate"));
 const GateLog = lazy(() => import("@/pages/staff/GateLog"));
 const MockCheckout = lazy(() => import("@/pages/MockCheckout"));
+const Development = lazy(() => import("@/pages/factor/Development"));
+const AiDecisions = lazy(() => import("@/pages/factor/AiDecisions"));
+const Quotes = lazy(() => import("@/pages/factor/Quotes"));
+const ContractorInvoices = lazy(() => import("@/pages/factor/Quotes").then((m) => ({ default: m.ContractorInvoices })));
+const Finance = lazy(() => import("@/pages/factor/Finance"));
+const Insurance = lazy(() => import("@/pages/factor/Insurance"));
+const Complaints = lazy(() => import("@/pages/factor/Complaints"));
 
 function RequireShell({ shell, children }: { shell: Shell; children: ReactNode }) {
   const { me } = useAuth();
@@ -66,11 +73,15 @@ export default function App() {
         <Route path="/pay/mock/:orderId" element={<MockCheckout />} />
         {section("resident", "/r", [["", <ResidentHome />], ["requests", <ResidentRequests />], ["community", <ResidentCommunity />],
           ["services", <ResidentServices />], ["household", <ResidentHousehold />], ["concierge", <ResidentConcierge />],
-          ["billing", <ResidentBilling />], ["ai", <CommandCenter />]])}
+          ["billing", <ResidentBilling />], ["development", <Development />], ["complaints", <Complaints />], ["insurance", <Insurance />],
+          ["ai", <CommandCenter />]])}
         {section("manager", "/m", [["", <ManagerDashboard />], ["requests", <ManagerRequests />], ["work-orders", <WorkOrders />],
           ["community", <ManagerCommunity />], ["services", <DaySheet />], ["concierge", <ConciergeQueue />], ["billing", <Collections />],
-          ["approvals", <Approvals />], ["ai", <CommandCenter />]])}
-        {section("owner", "/o", [["", <Portfolio />], ["approvals", <Approvals />], ["ai", <CommandCenter />]])}
+          ["approvals", <Approvals />], ["development", <Development />], ["quotes", <Quotes />], ["finance", <Finance />],
+          ["insurance", <Insurance />], ["complaints", <Complaints />], ["ai-decisions", <AiDecisions />], ["ai", <CommandCenter />]])}
+        {section("owner", "/o", [["", <Portfolio />], ["approvals", <Approvals />], ["ai-decisions", <AiDecisions />],
+          ["development", <Development />], ["ai", <CommandCenter />]])}
+        {section("contractor", "/c", [["", <Quotes />], ["jobs", <TechnicianJobs />], ["invoices", <ContractorInvoices />]])}
         {section("technician", "/t", [["", <TechnicianJobs />], ["ai", <CommandCenter />]])}
         {section("gate", "/g", [["", <Gate />], ["log", <GateLog />]])}
         {section("desk", "/d", [["", <ConciergeQueue />], ["services", <DaySheet />], ["ai", <CommandCenter />]])}

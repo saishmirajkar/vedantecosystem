@@ -31,7 +31,7 @@ export default function WorkOrders() {
   };
   return (
     <div>
-      <PageHeader title="Work orders" subtitle="Reactive, preventive and inspection work across the project." />
+      <PageHeader title="Jobs" subtitle="Contractor instructions for common repairs, reactive and planned." />
       <div className="mb-3 flex gap-2">
         <Select value={status} placeholder="All statuses" onChange={(e) => setStatus(e.target.value)} className="w-48"
           options={["pending_approval", "open", "assigned", "in_progress", "paused", "completed", "closed", "cancelled"].map((s) => ({ value: s, label: humanize(s) }))} />

@@ -38,7 +38,7 @@ def _vendor(db, world, name, services, approved=True, expiry=FUTURE, login=None)
     if login:
         user = make_user(db, f"{name} Office", login)
         grant(db, user, "contractor", "project", world.pa.id)
-        db.add(StaffProfile(user_id=user.id, project_id=world.pa.id, staff_type="vendor", vendor_id=v.id))
+        db.add(StaffProfile(user_id=user.id, project_id=world.pa.id, staff_type="contractor", vendor_id=v.id))
         db.flush()
     return v, user
 

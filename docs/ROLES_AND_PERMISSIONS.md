@@ -1,5 +1,7 @@
 # Roles, Permissions and Scope Matrix
 
+> **Property factor edition (branch `scottish-factor`):** adds the `finance_officer` and `contractor` roles, the contractor shell and the factoring permissions (`manage_quotes`, `submit_quote`, `approve_contractor_invoice`, `view_ai_decisions`, `override_ai_decision` and others). Owner and facility manager are shown as Factor director and Property manager. See [PROPERTY_FACTOR_EDITION.md](PROPERTY_FACTOR_EDITION.md).
+
 Roles are **data**: the defaults below are seeded at install and can be edited per deployment (Settings → Roles).
 Code checks **permissions**, never role names. The source of truth for the default matrix is
 `backend/app/modules/platform_core/rbac_defaults.py`; this document mirrors it.
